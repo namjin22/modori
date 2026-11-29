@@ -106,7 +106,8 @@ export default async function FeedPage({
   const [todos, categories, routines, events, upcoming, eventRoutines, eventSkips, diaryRows] = await Promise.all([
     prisma.todo.findMany({
       where: { userId: user.id, date: { gte: from, lte: to } },
-      orderBy: { order: "asc" },
+      // order는 동시 요청으로 같은 값이 생길 수 있어, 같을 때의 순서가 흔들리지 않게 만든 순서를 덧붙인다.
+      orderBy: [{ order: "asc" }, { createdAt: "asc" }, { id: "asc" }],
       select: {
         id: true,
         date: true,
@@ -145,7 +146,8 @@ export default async function FeedPage({
     prisma.event.findMany({
       // D-day를 끈 일정은 "다가오는 일정"에 올리지 않는다(사용자가 고른 것만 남긴다).
       where: { userId: user.id, startDate: { gt: today }, dday: true },
-      orderBy: [...EVENT_ORDER],
+      // 가까운 날이 먼저다. 하루 목록의 손으로 바꾼 순서(sortOrder)가 앞에 오면 순서를 바꾼 먼 일정이 가까운 일정을 20개 상한 밖으로 밀어낸다.
+      orderBy: [{ startDate: "asc" }, { sortOrder: "asc" }, { startTime: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }],
       select: EVENT_SELECT,
       take: 20,
     }),

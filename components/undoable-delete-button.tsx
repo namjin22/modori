@@ -5,6 +5,7 @@ import { useTransition } from "react";
 import { useT } from "@/components/locale-provider";
 import { useToast } from "@/components/toast";
 import { common } from "@/lib/i18n/messages/common";
+import { unstable_rethrow } from "next/navigation";
 
 /**
  * 누르면 확인 없이 바로 지우고, 아래에 "되돌리기"를 띄운다.
@@ -36,18 +37,20 @@ export function UndoableDeleteButton<Snapshot>({
     startTransition(async () => {
       try {
         const snapshot = await remove(id);
-        // 이미 없는 항목이다. 다른 탭에서 먼저 지웠을 수 있다.
-        if (!snapshot) return;
-
-        toast({
-          message,
-          action: { label: t("undo"), run: () => restore(snapshot) },
-        });
+        // 이미 없는 항목이어도(다른 탭에서 먼저 지웠을 수 있다) 창은 닫는다.
+        if (snapshot) {
+          toast({
+            message,
+            action: { label: t("undo"), run: () => restore(snapshot) },
+          });
+        }
+        // 지우지 못했을 때는 창을 닫지 않는다. 창 안에서 고치던 글이 사라지면 안 된다.
+        onDone?.();
       } catch (error) {
+        // 세션이 끊겨 서버가 redirect("/login")을 하면 그것도 예외로 넘어온다. 삼키지 않고 돌려줘야 로그인 화면으로 간다.
+        unstable_rethrow(error);
         console.error("[delete] 지우지 못했다.", error);
         toast({ message: t("deleteFailed") });
-      } finally {
-        onDone?.();
       }
     });
   }

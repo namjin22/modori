@@ -49,11 +49,17 @@ export async function sendDueEventDigests(now: Date = new Date()): Promise<numbe
     });
     if (claimed.count === 0) continue;
 
-    const message = eventDigestPush(await eventsOn(owner.id, day), day, localeOrDefault(owner.locale));
-    if (!message) continue;
-    // 오늘 일정 알림은 앱 푸시로만(웹 푸시로 보내지 않는다, CLAUDE.md 규칙 7).
-    await sendPushToUser(owner.id, message, { web: false });
-    sent += 1;
+    try {
+      const message = eventDigestPush(await eventsOn(owner.id, day), day, localeOrDefault(owner.locale));
+      if (!message) continue;
+      // 오늘 일정 알림은 앱 푸시로만(웹 푸시로 보내지 않는다, CLAUDE.md 규칙 7).
+      await sendPushToUser(owner.id, message, { web: false });
+      sent += 1;
+    } catch (error) {
+      // 일정을 읽다 실패했다. 오늘 몫을 되돌려 다음 틱(30분 창 안)에 다시 시도하고, 한 사람의 실패가 같은 틱의 나머지 사람을 막지 않게 한다.
+      console.error("[digest] 오늘 일정 알림을 보내지 못했다.", error instanceof Error ? error.name : error);
+      await prisma.user.updateMany({ where: { id: owner.id, eventDigestSentOn: day }, data: { eventDigestSentOn: owner.eventDigestSentOn } });
+    }
   }
   return sent;
 }

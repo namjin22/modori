@@ -25,6 +25,13 @@ export async function POST(request: Request): Promise<Response> {
     });
   }
 
+  // JSON-RPC 배치(요청 하나에 도구 호출 여러 개)는 받지 않는다. 속도 제한이 HTTP 요청 하나를 한 번으로 세므로, 배치 하나로 읽기 도구를
+  // 최대 100번 돌려 DB를 몰아붙일 수 있다. 최신 MCP 규격에도 배치가 없고, 클라이언트는 호출마다 요청을 따로 보낸다.
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) return problem(413, "Request body is too large.");
+  const text = await request.clone().text();
+  if (text.length > MAX_BODY_BYTES) return problem(413, "Request body is too large.");
+  if (text.trimStart().startsWith("[")) return problem(400, "Batch requests are not supported. Send one request per call.");
+
   const server = createMcpServer(auth.ctx);
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true, maxRequestBodySize: MAX_BODY_BYTES });
   try {

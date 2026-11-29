@@ -57,6 +57,7 @@ export function OnboardingForm({ next }: { next: string | null }) {
         required
         autoFocus
         placeholder={t("nickname")}
+        aria-label={t("nickname")}
         className="h-14 rounded-2xl bg-surface px-4 text-base outline-none ring-border focus:ring-2"
       />
 

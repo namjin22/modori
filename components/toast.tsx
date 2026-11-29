@@ -12,6 +12,7 @@ import {
 
 import { useT } from "@/components/locale-provider";
 import { common } from "@/lib/i18n/messages/common";
+import { unstable_rethrow } from "next/navigation";
 
 type ToastAction = {
   label: string;
@@ -67,6 +68,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         const message = await action.run();
         setToast(message ? { id: Date.now(), message } : null);
       } catch (error) {
+        // 세션이 끊겨 서버가 redirect("/login")을 하면 삼키지 않고 Next에 돌려준다(components/use-save-failure.ts).
+        unstable_rethrow(error);
         console.error("[toast] 알림의 동작이 실패했다.", error);
         setToast({ id: Date.now(), message: t("actionFailed") });
       }
