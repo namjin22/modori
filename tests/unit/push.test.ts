@@ -122,6 +122,32 @@ describe("sendToTokens", () => {
     expect(await sendToTokens([], message, account, impl, 0)).toEqual([]);
     expect(calls).toHaveLength(0);
   });
+
+  it("번호 하나가 던져도 앞서 모은 없는 번호를 잃지 않고 뒤 번호에도 보낸다", async () => {
+    const calls: string[] = [];
+    const impl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === "https://oauth2.googleapis.com/token") {
+        return new Response(JSON.stringify({ access_token: "ACCESS", expires_in: 3600 }), { status: 200 });
+      }
+      const token = JSON.parse(String(init?.body)).message.token as string;
+      calls.push(token);
+      if (token === "boom") throw new TypeError("fetch failed");
+      if (token === "old") return new Response('{"error":{"details":[{"errorCode":"UNREGISTERED"}]}}', { status: 404 });
+      return new Response("", { status: 200 });
+    }) as unknown as typeof fetch;
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const gone = await sendToTokens(["old", "boom", "after"], message, account, impl, 0);
+    expect(gone).toEqual(["old"]);
+    expect(calls).toEqual(["old", "boom", "after"]);
+    error.mockRestore();
+  });
+
+  it("FCM 요청에는 시간 제한 신호를 붙인다", async () => {
+    const { impl, calls } = fakeFetch(() => ({ status: 200 }));
+    await sendToTokens(["a"], message, account, impl, 0);
+    const send = calls.find((call) => call.url.includes("fcm.googleapis.com"));
+    expect(send?.init?.signal).toBeInstanceOf(AbortSignal);
+  });
 });
 
 describe("safePushPath", () => {

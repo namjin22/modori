@@ -140,10 +140,15 @@ export async function sendToApns(
   return open(async (send) => {
     const gone: string[] = [];
     for (const token of tokens) {
-      const { status, reason } = await send(buildApnsHeaders(token, auth, message), body);
-      if (status === 200) continue;
-      if (isGoneResponse(status, reason)) gone.push(token);
-      else console.error("[apns] 알림을 보내지 못했다.", status, reason);
+      // 번호 하나가 던지거나(시간 초과, 헤더에 못 쓰는 글자) 응답이 없어도 나머지 번호에는 보내고, 모은 "없는 번호"도 잃지 않는다.
+      try {
+        const { status, reason } = await send(buildApnsHeaders(token, auth, message), body);
+        if (status === 200) continue;
+        if (isGoneResponse(status, reason)) gone.push(token);
+        else console.error("[apns] 알림을 보내지 못했다.", status, reason);
+      } catch (error) {
+        console.error("[apns] 알림을 보내지 못했다.", error instanceof Error ? error.name : error);
+      }
     }
     return gone;
   });

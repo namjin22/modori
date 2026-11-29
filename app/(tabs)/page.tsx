@@ -9,12 +9,14 @@ import {
   endOfMonthKST,
   formatKST,
   formatMonthKST,
+  isWithinDays,
   parseKSTDate,
   parseKSTMonth,
   startOfMonthKST,
   todayIn,
 } from "@/lib/date";
 import { expandEventRoutines } from "@/lib/event-routine";
+import { LIMITS } from "@/lib/limits";
 import { prisma } from "@/lib/prisma";
 import { groupReceivedReactions } from "@/lib/reactions";
 import { ensureRoutineTodos, listRoutineRange } from "@/lib/routine-todos";
@@ -26,7 +28,9 @@ function readDate(raw: string | undefined, today: Date): Date {
   if (!raw) return today;
 
   try {
-    return parseKSTDate(raw);
+    const parsed = parseKSTDate(raw);
+    // 할 일을 만들 수 있는 범위(오늘 앞뒤 10년) 밖이면 오늘로 돌린다. 그 밖에는 보여 줄 것이 없다.
+    return isWithinDays(parsed, today, LIMITS.todoDays) ? parsed : today;
   } catch (error) {
     // 주소창을 손으로 고친 경우. 오늘로 돌린다.
     console.error("[feed] 날짜 형식이 잘못됐다.", error);
@@ -35,11 +39,12 @@ function readDate(raw: string | undefined, today: Date): Date {
 }
 
 /** 달력에 보여줄 달. 주소에 없거나 잘못됐으면 고른 날이 속한 달. */
-function readMonth(raw: string | undefined, fallback: Date): Date {
+function readMonth(raw: string | undefined, fallback: Date, today: Date): Date {
   if (!raw) return startOfMonthKST(fallback);
 
   try {
-    return parseKSTMonth(raw);
+    const parsed = parseKSTMonth(raw);
+    return isWithinDays(parsed, today, LIMITS.todoDays) ? parsed : startOfMonthKST(fallback);
   } catch (error) {
     console.error("[feed] 월 형식이 잘못됐다.", error);
     return startOfMonthKST(fallback);
@@ -89,7 +94,7 @@ export default async function FeedPage({
   const today = todayIn(user.timezone);
   const date = readDate(params.date, today);
   // 한 달 달력을 모든 화면 폭에서 늘 보인다. 예전 주소의 view=month는 무시한다.
-  const monthStart = readMonth(params.month, date);
+  const monthStart = readMonth(params.month, date, today);
   const monthEnd = endOfMonthKST(monthStart);
   // 받아 둘 기간: 보이는 달, 그리고 달 밖의 날을 골라 둔 경우 그 날까지.
   const from = daysBetween(date, monthStart) > 0 ? date : monthStart;

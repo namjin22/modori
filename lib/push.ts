@@ -119,6 +119,9 @@ export function resetPushCache() {
   cached = null;
 }
 
+// 응답이 오지 않고 걸리면 undici 기본(약 5분)까지 이 사람의 알림 발송이 붙잡힌다. APNs·웹 푸시와 같이 10초로 자른다.
+const FCM_TIMEOUT_MS = 10_000;
+
 /**
  * 기기 알림 번호들에 같은 알림을 보낸다. Google이 "더는 없는 번호"(앱을 지운 기기 등)라고 답한 번호를 돌려준다.
  */
@@ -135,16 +138,22 @@ export async function sendToTokens(
 
   const gone: string[] = [];
   for (const token of tokens) {
-    const response = await fetchImpl(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${access}`, "Content-Type": "application/json" },
-      body: JSON.stringify(buildFcmBody(token, message)),
-    });
-    if (response.ok) continue;
-    const text = await response.text();
-    // 404 UNREGISTERED: 이 번호는 더 쓸 수 없다. 그 밖의 오류(일시 장애 등)는 번호를 남겨 두고 기록만 한다.
-    if (response.status === 404 || text.includes("UNREGISTERED")) gone.push(token);
-    else console.error("[push] 알림을 보내지 못했다.", response.status, text.slice(0, 200));
+    // 번호 하나가 던지거나 멈춰도 같은 사람의 다른 기기에는 보내고, 그때까지 모은 "없는 번호"도 잃지 않는다.
+    try {
+      const response = await fetchImpl(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${access}`, "Content-Type": "application/json" },
+        body: JSON.stringify(buildFcmBody(token, message)),
+        signal: AbortSignal.timeout(FCM_TIMEOUT_MS),
+      });
+      if (response.ok) continue;
+      const text = await response.text();
+      // 404 UNREGISTERED: 이 번호는 더 쓸 수 없다. 그 밖의 오류(일시 장애 등)는 번호를 남겨 두고 기록만 한다.
+      if (response.status === 404 || text.includes("UNREGISTERED")) gone.push(token);
+      else console.error("[push] 알림을 보내지 못했다.", response.status, text.slice(0, 200));
+    } catch (error) {
+      console.error("[push] 알림을 보내지 못했다.", error instanceof Error ? error.name : error);
+    }
   }
   return gone;
 }

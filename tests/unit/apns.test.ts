@@ -102,6 +102,21 @@ describe("더는 쓸 수 없는 번호", () => {
     error.mockRestore();
   });
 
+  it("번호 하나가 던져도 앞서 모은 없는 번호를 잃지 않고 뒤 번호에도 보낸다", async () => {
+    const calls: string[] = [];
+    const send: ApnsSend = async (headers) => {
+      calls.push(headers[":path"]);
+      if (headers[":path"].endsWith("/boom")) throw new Error("APNs 응답 시간 초과");
+      if (headers[":path"].endsWith("/gone")) return { status: 410, reason: "Unregistered" };
+      return { status: 200 };
+    };
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const gone = await sendToApns(["gone", "boom", "after"], message, config, (run) => run(send));
+    expect(gone).toEqual(["gone"]);
+    expect(calls).toHaveLength(3);
+    error.mockRestore();
+  });
+
   it("번호가 없으면 Apple에 연결하지 않는다", async () => {
     const open = vi.fn();
     expect(await sendToApns([], message, config, open)).toEqual([]);

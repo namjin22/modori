@@ -137,6 +137,14 @@ export function isSameKSTDate(a: Date, b: Date): boolean {
   return toKSTDateOnly(a).getTime() === toKSTDateOnly(b).getTime();
 }
 
+/**
+ * 주소로 받은 날(달)이 기준일에서 days일 안인지. 주소는 손으로 고칠 수 있어서, 안 따지면 연도 0100~9999가 그대로 통과해
+ * 그 기간을 하루씩 도는 화면(홈의 루틴 펼치기)이 서버를 오래 붙잡는다.
+ */
+export function isWithinDays(date: Date, base: Date, days: number): boolean {
+  return Math.abs(daysBetween(base, date)) <= days;
+}
+
 /** b - a. 일 단위 정수. */
 export function daysBetween(a: Date, b: Date): number {
   const diff = toKSTDateOnly(b).getTime() - toKSTDateOnly(a).getTime();

@@ -6,11 +6,13 @@ import {
   endOfMonthKST,
   formatKST,
   formatMonthKST,
+  isWithinDays,
   parseKSTDate,
   parseKSTMonth,
   startOfMonthKST,
   todayIn,
 } from "@/lib/date";
+import { LIMITS } from "@/lib/limits";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 
@@ -33,18 +35,21 @@ function readDate(raw: string | undefined, today: Date): Date {
   if (!raw) return today;
 
   try {
-    return parseKSTDate(raw);
+    const parsed = parseKSTDate(raw);
+    // 할 일을 만들 수 있는 범위(오늘 앞뒤 10년) 밖이면 오늘로 돌린다. 그 밖에는 보여 줄 것이 없다.
+    return isWithinDays(parsed, today, LIMITS.todoDays) ? parsed : today;
   } catch (error) {
     console.error("[친구] 날짜 형식이 잘못됐다.", error);
     return today;
   }
 }
 
-function readMonth(raw: string | undefined, fallback: Date): Date {
+function readMonth(raw: string | undefined, fallback: Date, today: Date): Date {
   if (!raw) return startOfMonthKST(fallback);
 
   try {
-    return parseKSTMonth(raw);
+    const parsed = parseKSTMonth(raw);
+    return isWithinDays(parsed, today, LIMITS.todoDays) ? parsed : startOfMonthKST(fallback);
   } catch (error) {
     console.error("[친구] 월 형식이 잘못됐다.", error);
     return startOfMonthKST(fallback);
@@ -132,7 +137,7 @@ export default async function FriendDayPage({
 
   const today = todayIn(viewer.timezone);
   const date = readDate(query.date, today);
-  const monthStart = readMonth(query.month, date);
+  const monthStart = readMonth(query.month, date, today);
   const monthEnd = endOfMonthKST(monthStart);
   // 받아 둘 기간: 보이는 달, 그리고 달 밖의 날을 골라 둔 경우 그 날까지(홈과 같다).
   const from = daysBetween(date, monthStart) > 0 ? date : monthStart;

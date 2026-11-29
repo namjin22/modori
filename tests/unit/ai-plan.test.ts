@@ -219,4 +219,19 @@ describe("takeAiChat(사용 한도)", () => {
     // 서울 기준 다음 날 새벽(UTC 15시 이후)에는 다시 쓸 수 있다.
     expect(takeAiChat("u4", "Asia/Seoul", new Date("2026-11-18T16:00:00Z")).ok).toBe(true);
   });
+
+  it("시간대를 바꿔 날짜 글자를 갈아 끼워도 지난 24시간 총량은 하루 한도의 두 배를 넘지 못한다", () => {
+    let now = new Date("2026-11-17T03:00:00Z");
+    let allowed = 0;
+    // 오늘 날짜가 서로 다른 두 시간대를 번갈아 쓴다. 날짜별 카운터만 있으면 매번 0으로 돌아간다.
+    for (let index = 0; index < AI_LIMITS.perDay * 5; index += 1) {
+      now = new Date(now.getTime() + 60_000);
+      const timezone = index % 2 === 0 ? "Pacific/Kiritimati" : "Pacific/Pago_Pago";
+      if (takeAiChat("u5", timezone, now).ok) allowed += 1;
+    }
+    expect(allowed).toBeLessThanOrEqual(AI_LIMITS.perDay * 2);
+    expect(takeAiChat("u5", "Asia/Seoul", now)).toMatchObject({ ok: false, reason: "day" });
+    // 24시간이 지나면 다시 열린다.
+    expect(takeAiChat("u5", "Asia/Seoul", new Date(now.getTime() + 25 * 60 * 60 * 1000)).ok).toBe(true);
+  });
 });
