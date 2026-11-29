@@ -1,3 +1,5 @@
+import { isMockAuth } from "@/lib/auth";
+import { LIMITS } from "@/lib/limits";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
 import { readSubscription, vapidFromEnv } from "@/lib/web-push";
@@ -23,7 +25,7 @@ export async function GET() {
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user?.nickname) return new Response(null, { status: 401 });
-  const subscription = readSubscription(await readBody(request));
+  const subscription = readSubscription(await readBody(request), { anyHost: isMockAuth });
   if (!subscription) return new Response(null, { status: 400 });
 
   // 같은 브라우저가 다른 계정으로 켜면 그 계정으로 옮겨 온다. 앞 계정의 알림이 다음 사람에게 가지 않는다.
@@ -32,6 +34,14 @@ export async function POST(request: Request) {
     create: { userId: user.id, ...subscription },
     update: { userId: user.id, p256dh: subscription.p256dh, auth: subscription.auth },
   });
+  // 구독이 끝없이 쌓여 발송이 오래 걸리지 않게, 가장 오래 안 쓴 것부터 상한 밖을 지운다.
+  const over = await prisma.webPushSubscription.findMany({
+    where: { userId: user.id },
+    orderBy: { updatedAt: "desc" },
+    skip: LIMITS.pushDevices,
+    select: { id: true },
+  });
+  if (over.length > 0) await prisma.webPushSubscription.deleteMany({ where: { id: { in: over.map((row) => row.id) } } });
   return new Response(null, { status: 204 });
 }
 

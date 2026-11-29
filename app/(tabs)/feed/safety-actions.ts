@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { social } from "@/lib/i18n/messages/social";
 import { getT } from "@/lib/i18n/server";
+import { isId } from "@/lib/ids";
 import { prisma } from "@/lib/prisma";
 import { isReportReason, MAX_REPORT_DETAIL, REPORTS_PER_DAY } from "@/lib/report";
 import { requireUser } from "@/lib/session";
@@ -25,7 +26,7 @@ function refreshPeople() {
 export async function blockUser(targetId: string): Promise<SafetyResult> {
   const user = await requireUser();
   const t = await getT(social);
-  if (!targetId || targetId === user.id) return { ok: false, message: t("blockCannot") };
+  if (!isId(targetId) || targetId === user.id) return { ok: false, message: t("blockCannot") };
   const target = await prisma.user.findFirst({ where: { id: targetId, nickname: { not: null } }, select: { id: true } });
   if (!target) return { ok: false, message: t("gone") };
 
@@ -55,6 +56,7 @@ export async function blockUser(targetId: string): Promise<SafetyResult> {
 export async function unblockUser(targetId: string): Promise<SafetyResult> {
   const user = await requireUser();
   const t = await getT(social);
+  if (!isId(targetId)) return { ok: false, message: t("gone") };
   await prisma.block.deleteMany({ where: { blockerId: user.id, blockedId: targetId } });
   refreshPeople();
   return { ok: true, message: t("unblocked") };
@@ -68,7 +70,7 @@ export async function reportUser(targetId: string, reason: string, detail: strin
   const user = await requireUser();
   const t = await getT(social);
   if (!isReportReason(reason)) return { ok: false, message: t("pickReason") };
-  if (!targetId || targetId === user.id) return { ok: false, message: t("reportCannot") };
+  if (!isId(targetId) || targetId === user.id) return { ok: false, message: t("reportCannot") };
   const target = await prisma.user.findFirst({ where: { id: targetId, nickname: { not: null } }, select: { id: true } });
   if (!target) return { ok: false, message: t("gone") };
 

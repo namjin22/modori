@@ -13,6 +13,7 @@ import {
   todayIn,
 } from "@/lib/date";
 import { LIMITS } from "@/lib/limits";
+import { notBlockedWith } from "@/lib/blocks";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 
@@ -162,6 +163,8 @@ export default async function FriendDayPage({
         user: { select: { id: true, nickname: true } },
         category: { select: { id: true, name: true, color: true } },
         reactions: {
+          // 내가 차단했거나 나를 차단한 사람의 반응은 닉네임이 보이지 않게 뺀다(차단은 둘 사이의 반응만 지워서 제3자의 글에 남은 반응은 그대로다).
+          where: { user: notBlockedWith(viewer.id) },
           select: { emoji: true, userId: true, user: { select: { nickname: true } } },
           orderBy: { createdAt: "asc" },
         },

@@ -54,8 +54,22 @@ export async function sendToWebSubscriptions(
   return gone;
 }
 
-/** 브라우저가 보낸 구독을 검사한다. 푸시 서버 주소는 https만, 열쇠는 base64url 꼴만 받는다. */
-export function readSubscription(value: unknown): WebSubscriptionRow | null {
+// 브라우저 회사의 푸시 서버 호스트(Chrome·Opera·Brave는 Google, Firefox는 Mozilla, Edge는 Microsoft, Safari는 Apple). 아무 https 주소나 받으면
+// 모도리 서버가 사용자가 정한 주소로 요청을 보내게 되어(서버 쪽 요청 위조), 서버망 안의 주소를 두드리거나 일부러 느리게 답하는 주소로 발송을 붙잡을 수 있다.
+const PUSH_HOSTS = ["fcm.googleapis.com", "android.googleapis.com"];
+const PUSH_HOST_SUFFIXES = [".push.services.mozilla.com", ".notify.windows.com", ".push.apple.com"];
+
+/** 알려진 브라우저 푸시 서버의 호스트인지. */
+export function isPushServiceHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return PUSH_HOSTS.includes(host) || PUSH_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix));
+}
+
+/**
+ * 브라우저가 보낸 구독을 검사한다. 푸시 서버 주소는 알려진 브라우저 회사의 https 주소만, 열쇠는 base64url 꼴만 받는다.
+ * anyHost는 시험용 우회 로그인 환경에서 가짜 주소를 받으려고 켠다.
+ */
+export function readSubscription(value: unknown, options: { anyHost?: boolean } = {}): WebSubscriptionRow | null {
   const { endpoint, keys } = (value ?? {}) as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
   if (typeof endpoint !== "string" || endpoint.length > 1024) return null;
   let url: URL;
@@ -66,6 +80,7 @@ export function readSubscription(value: unknown): WebSubscriptionRow | null {
     return null;
   }
   if (url.protocol !== "https:") return null;
+  if (!options.anyHost && (url.username || url.password || url.port || !isPushServiceHost(url.hostname))) return null;
   const p256dh = keys?.p256dh;
   const auth = keys?.auth;
   const base64url = /^[A-Za-z0-9_-]+={0,2}$/;
