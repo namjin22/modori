@@ -1,3 +1,4 @@
+import { LIMITS } from "@/lib/limits";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
 
@@ -30,6 +31,14 @@ export async function POST(request: Request) {
     create: { userId: user.id, token: read.token, platform: read.platform },
     update: { userId: user.id, platform: read.platform },
   });
+  // 아무 문자열이나 번호로 받으므로 한 사람의 번호가 끝없이 쌓이지 않게 가장 오래 안 쓴 것부터 상한 밖을 지운다.
+  const over = await prisma.pushToken.findMany({
+    where: { userId: user.id },
+    orderBy: { updatedAt: "desc" },
+    skip: LIMITS.pushDevices,
+    select: { id: true },
+  });
+  if (over.length > 0) await prisma.pushToken.deleteMany({ where: { id: { in: over.map((row) => row.id) } } });
   return new Response(null, { status: 204 });
 }
 

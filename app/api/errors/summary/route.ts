@@ -1,4 +1,12 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+
 import { prisma } from "@/lib/prisma";
+
+// 길이가 달라도 같은 시간이 걸리게 해시끼리 견준다.
+function sameToken(given: string | null, expected: string): boolean {
+  const digest = (value: string) => createHash("sha256").update(value).digest();
+  return given !== null && timingSafeEqual(digest(given), digest(expected));
+}
 
 /**
  * 최근 오류 수. GitHub Actions(.github/workflows/errors.yml)가 매시간 부른다.
@@ -7,7 +15,7 @@ import { prisma } from "@/lib/prisma";
  */
 export async function GET(request: Request) {
   const token = process.env.MONITOR_TOKEN;
-  if (!token || request.headers.get("x-monitor-token") !== token) {
+  if (!token || !sameToken(request.headers.get("x-monitor-token"), token)) {
     return new Response(null, { status: 404 });
   }
 

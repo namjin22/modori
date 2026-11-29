@@ -197,6 +197,7 @@ export type DeletedEvent = {
 
 export async function deleteEvent(id: string): Promise<DeletedEvent | null> {
   const user = await requireUser();
+  if (!isId(id)) return null;
 
   const event = await prisma.event.findFirst({ where: { id, userId: user.id } });
   if (!event) return null;

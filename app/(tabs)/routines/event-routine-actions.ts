@@ -190,6 +190,7 @@ export type DeletedEventRoutine = {
 
 export async function deleteEventRoutine(id: string): Promise<DeletedEventRoutine | null> {
   const user = await requireUser();
+  if (!isId(id)) return null;
   const routine = await prisma.eventRoutine.findFirst({ where: { id, userId: user.id }, include: { skips: { select: { date: true } } } });
   if (!routine) return null;
   await prisma.eventRoutine.delete({ where: { id: routine.id } });

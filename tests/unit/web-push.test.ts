@@ -68,3 +68,40 @@ describe("readSubscription", () => {
     warn.mockRestore();
   });
 });
+
+describe("readSubscription의 푸시 서버 허용 목록", () => {
+  const keys = { p256dh: "B".repeat(87), auth: "A".repeat(22) };
+  const at = (endpoint: string, options?: { anyHost?: boolean }) => readSubscription({ endpoint, keys }, options);
+
+  it("Chrome·Firefox·Edge·Safari의 푸시 서버 주소는 받는다", () => {
+    for (const endpoint of [
+      "https://fcm.googleapis.com/fcm/send/abc",
+      "https://updates.push.services.mozilla.com/wpush/v2/abc",
+      "https://wns2-par02p.notify.windows.com/w/?token=abc",
+      "https://web.push.apple.com/abc",
+    ]) {
+      expect(at(endpoint), endpoint).toMatchObject({ endpoint });
+    }
+  });
+
+  it("그 밖의 호스트(내부 주소, 비슷한 이름, 주소에 계정·포트가 붙은 것)는 거른다", () => {
+    for (const endpoint of [
+      "https://push.example/abc",
+      "https://localhost/abc",
+      "https://10.0.0.5/abc",
+      "https://169.254.169.254/latest/meta-data",
+      "https://fcm.googleapis.com.evil.example/abc",
+      "https://evilfcm.googleapis.com/abc",
+      "https://notify.windows.com.example/abc",
+      "https://user:pass@fcm.googleapis.com/abc",
+      "https://fcm.googleapis.com:8443/abc",
+    ]) {
+      expect(at(endpoint), endpoint).toBeNull();
+    }
+  });
+
+  it("anyHost를 켜면(시험용 우회 로그인) 아무 https 주소나 받는다", () => {
+    expect(at("https://push.invalid/modori-test/1", { anyHost: true })).not.toBeNull();
+    expect(at("http://push.invalid/x", { anyHost: true })).toBeNull();
+  });
+});

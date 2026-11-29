@@ -11,8 +11,12 @@ import { readIdList } from "@/lib/ids";
 import { followNotice, reactionNotice } from "@/lib/notices";
 import { prisma } from "@/lib/prisma";
 import { sendPushToUser, shouldNotify } from "@/lib/push";
+import { take, type RateRule } from "@/lib/rate-limit";
 import { isReactionValue } from "@/lib/reactions";
 import { requireUser } from "@/lib/session";
+
+// 한 번에 30명까지, 그다음은 10초에 한 명.
+const FOLLOW_RULE: RateRule = { capacity: 30, refillPerSecond: 1 / 10 };
 
 function readText(formData: FormData, key: string): string {
   const raw = formData.get(key);
@@ -25,6 +29,8 @@ export async function followUser(formData: FormData) {
 
   // 자기 자신은 팔로우하지 않는다.
   if (!targetId || targetId === user.id) return;
+  // 스크립트로 가입자 전원을 차례로 팔로우하며 알림을 뿌리지 못하게 한다. 손으로 누르는 속도로는 닿지 않는 한도다(MCP의 SOCIAL_RULE과 같은 취지).
+  if (!take(`follow:${user.id}`, FOLLOW_RULE).ok) return;
 
   // 차단한 사람·나를 차단한 사람은 팔로우할 수 없다(notBlockedWith).
   const target = await prisma.user.findFirst({

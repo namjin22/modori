@@ -253,6 +253,8 @@ function snapshotOf(todo: {
  */
 export async function deleteTodo(id: string): Promise<DeletedTodo | null> {
   const user = await requireUser();
+  // 서버 액션의 인자는 무엇이든 올 수 있다. 문자열이 아닌 값(Prisma 조건 객체)이 where에 그대로 들어가지 않게 모양을 먼저 본다.
+  if (!isId(id)) return null;
 
   const todo = await prisma.todo.findFirst({ where: { id, userId: user.id }, include: { children: { orderBy: { order: "asc" } } } });
   if (!todo) return null;
@@ -400,6 +402,7 @@ export type TodoMove = { ok: true; message: string } | { ok: false; message: str
 export async function moveTodo(id: string, day: string): Promise<TodoMove> {
   const user = await requireUser();
   const t = await getT(todoMessages);
+  if (!isId(id)) return { ok: false, message: t("todoNotFound") };
   const date = readDay(day);
   if (!date) return { ok: false, message: t("pickMoveDate") };
   if (Math.abs(daysBetween(todayIn(user.timezone), date)) > LIMITS.todoDays) {
@@ -455,6 +458,7 @@ export async function moveTodo(id: string, day: string): Promise<TodoMove> {
 export async function repeatTodo(id: string, day: string): Promise<TodoMove> {
   const user = await requireUser();
   const t = await getT(todoMessages);
+  if (!isId(id)) return { ok: false, message: t("todoNotFound") };
   const date = readDay(day);
   if (!date) return { ok: false, message: t("pickDate") };
   if (Math.abs(daysBetween(todayIn(user.timezone), date)) > LIMITS.todoDays) {

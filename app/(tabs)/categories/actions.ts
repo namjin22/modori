@@ -116,6 +116,7 @@ export type DeletedCategory = {
  */
 export async function deleteCategory(id: string): Promise<DeletedCategory | null> {
   const user = await requireUser();
+  if (!isId(id)) return null;
 
   const category = await prisma.category.findFirst({
     where: { id, userId: user.id },

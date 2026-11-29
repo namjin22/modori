@@ -185,6 +185,7 @@ export type DeletedRoutine = {
 
 export async function deleteRoutine(id: string): Promise<DeletedRoutine | null> {
   const user = await requireUser();
+  if (!isId(id)) return null;
 
   const routine = await prisma.routine.findFirst({
     where: { id, userId: user.id },
