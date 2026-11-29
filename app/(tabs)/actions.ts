@@ -297,6 +297,10 @@ export async function restoreTodo(snapshot: DeletedTodo): Promise<string | void>
       : null;
   const date = parent ? parent.date : readDay(snapshot.date);
   if (!date) return;
+  // 되돌리기도 새로 만드는 것(addTodo)과 같은 날짜 범위만 받는다. 서버 액션을 직접 불러 아무 날짜에나 하루 상한만큼씩 쌓지 못하게 한다.
+  if (Math.abs(daysBetween(todayIn(user.timezone), date)) > LIMITS.todoDays) {
+    return (await getT(todoMessages))("tooFar");
+  }
 
   // 세부 할 일은 큰 할 일을 되살릴 때만 같이 돌아온다(브라우저가 준 값이라 모양을 다시 확인한다).
   const kids = parent || !Array.isArray(snapshot.children) ? [] : snapshot.children.slice(0, LIMITS.todosPerDay).filter((kid) => isId(kid.id) && typeof kid.content === "string" && kid.content.trim() !== "");

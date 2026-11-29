@@ -11,6 +11,7 @@ import { parseKSTDate, weekdayKST } from "@/lib/date";
 import { formatMonthDay, weekdayName } from "@/lib/i18n/format";
 import { aichat } from "@/lib/i18n/messages/aichat";
 import type { PlanEvent, PlanTodo } from "@/lib/ai/plan";
+import { unstable_rethrow } from "next/navigation";
 
 type Proposal = { todos: PlanTodo[]; events: PlanEvent[] };
 type Applied = { state: "idle" } | { state: "adding" } | { state: "added"; todos: number; subTodos: number; events: number; batchIds: string[] } | { state: "undone" } | { state: "failed"; message: string };
@@ -397,6 +398,7 @@ function ProposalCard({ proposal, applied, onApplied }: { proposal: Proposal; ap
         if (result.ok) onApplied({ state: "added", todos: result.todos + result.subTodos, subTodos: result.subTodos, events: result.events, batchIds: result.batchIds });
         else onApplied({ state: "failed", message: result.reason === "partial" ? t("addPartial") : result.reason === "invalid" ? t("addInvalid") : t("addRejected") });
       } catch (error) {
+        unstable_rethrow(error);
         console.error("[ai] 제안을 저장하지 못했다.", error instanceof Error ? error.name : error);
         onApplied({ state: "failed", message: t("errorGeneric") });
       }
@@ -409,6 +411,7 @@ function ProposalCard({ proposal, applied, onApplied }: { proposal: Proposal; ap
         const result = await undoAiPlan(batchIds);
         onApplied(result.ok ? { state: "undone" } : { state: "failed", message: t("undoFailed") });
       } catch (error) {
+        unstable_rethrow(error);
         console.error("[ai] 되돌리지 못했다.", error instanceof Error ? error.name : error);
         onApplied({ state: "failed", message: t("undoFailed") });
       }

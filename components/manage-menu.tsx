@@ -32,6 +32,22 @@ export function ManageMenu() {
     };
   }, [open]);
 
+  // role="menu"를 쓰는 만큼 방향키로 항목을 옮긴다(ARIA 메뉴 규칙). 여는 단추에서 아래 화살표를 누르면 첫 항목으로 간다.
+  function moveFocus(event: React.KeyboardEvent<HTMLElement>) {
+    const items = [...(box.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    if (items.length === 0) return;
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const next =
+      event.key === "ArrowDown" ? (at + 1) % items.length
+      : event.key === "ArrowUp" ? (at <= 0 ? items.length - 1 : at - 1)
+      : event.key === "Home" ? 0
+      : event.key === "End" ? items.length - 1
+      : -1;
+    if (next < 0) return;
+    event.preventDefault();
+    items[next].focus();
+  }
+
   const item =
     "flex h-12 w-full animate-menu-item items-center gap-3 rounded-xl px-3 text-left text-[15px] font-medium hover:bg-surface-hover focus-visible:bg-surface-hover";
 
@@ -43,6 +59,12 @@ export function ManageMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" && !open) {
+            event.preventDefault();
+            setOpen(true);
+          } else if (event.key === "ArrowDown" && open) moveFocus(event);
+        }}
         className={`flex h-8 items-center gap-1.5 rounded-full px-3 text-sm transition-colors ${
           open ? "bg-foreground text-background" : "bg-surface text-muted hover:text-foreground"
         }`}
@@ -55,6 +77,7 @@ export function ManageMenu() {
         <div
           role="menu"
           aria-label={t("manageMenu")}
+          onKeyDown={moveFocus}
           // 버튼 아래에서 버튼 쪽(오른쪽 위)을 축으로 커지며 나온다. 0.14초는 너무 빨라 무엇이 열렸는지 몰랐다(2026-10-21 요청).
           // 상자가 0.26초에 걸쳐 자리 잡고, 항목은 그 뒤를 따라 하나씩(60ms 간격) 떠오른다.
           className="absolute right-0 top-10 z-30 flex w-48 origin-top-right animate-menu flex-col gap-0.5 rounded-2xl border border-border bg-surface p-1.5 shadow-xl"

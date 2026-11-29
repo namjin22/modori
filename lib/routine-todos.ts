@@ -153,14 +153,18 @@ export async function listRoutineRange(
   // 사용자가 그 날의 할 일을 지웠으면 다시 만들지 않는다.
   const skipped = new Set(routines.flatMap((routine) => routine.skips.map((skip) => `${routine.id}|${formatKST(skip.date)}`)));
 
+  const today = todayIn(owner.timezone);
   for (let day = from; daysBetween(day, to) >= 0; day = addDays(day, 1)) {
     const key = formatKST(day);
+    const materializable = isMaterializable(owner, day);
+    // 만들 수도 없고 미리 끝낼 수도 없는 날(가입 전이거나 30일보다 오래된 지난 날)의 "예정" 줄은 눌러도 아무 일이 없으므로 보이지 않는다.
+    if (!materializable && daysBetween(today, day) <= 0) continue;
     const missing = routines.filter(
       (routine) => matchesRule(routine, day) && !made.has(`${routine.id}|${key}`) && !skipped.has(`${routine.id}|${key}`),
     );
     if (missing.length === 0) continue;
     scheduled[key] = missing.map((routine) => ({ id: routine.id, content: routine.content, categoryId: routine.categoryId }));
-    if (isMaterializable(owner, day)) pending.push(key);
+    if (materializable) pending.push(key);
   }
   return { scheduled, pending };
 }

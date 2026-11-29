@@ -148,7 +148,7 @@ export default async function FriendDayPage({
   const [todos, events, eventRoutines, eventSkips, diaryRows] = await Promise.all([
     prisma.todo.findMany({
       where: { category: { isPublic: true }, userId: friend.id, date: { gte: from, lte: to } },
-      orderBy: { order: "asc" },
+      orderBy: [{ order: "asc" }, { createdAt: "asc" }, { id: "asc" }],
       select: {
         id: true,
         date: true,
