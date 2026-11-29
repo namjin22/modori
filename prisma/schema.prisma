@@ -309,7 +309,7 @@ model EventCategory {
 }
 
 // 일기(2026-11-17 운영자 결정, docs/decisions.md). 하루 한 편, 날짜는 그 사람의 시간대 달력의 날이다(시각 없음).
-// 기본은 나만 보고, 쓴 사람이 일기마다 isPublic을 켜면 팔로워에게 보인다. 사진은 2단계라 아직 칸이 없다.
+// 일기 쓰기 화면은 기본이 공개이고 "비공개" 스위치를 켜면 나만 본다(2026-11-26 운영자 결정, app/(tabs)/diary/actions.ts). 아래 DB 기본값(false)은 그 전의 약속이라 두었고, 이미 쓴 일기는 그대로다. 사진은 2단계라 아직 칸이 없다.
 // AI 연결(MCP)·AI 도우미에는 일기를 내보내지 않는다.
 model DiaryEntry {
   id        String   @id @default(cuid())
