@@ -6,6 +6,7 @@ import { BackLink } from "@/components/back-link";
 import { DoriMessage } from "@/components/dori-message";
 import { SubmitButton } from "@/components/submit-button";
 import { avatarUrl } from "@/lib/avatar";
+import { FOLLOW_LIST_STEP, pageOfList } from "@/lib/follow-list";
 import { notBlockedWith } from "@/lib/blocks";
 import { social } from "@/lib/i18n/messages/social";
 import { getT } from "@/lib/i18n/server";
@@ -21,7 +22,7 @@ export type FollowListKind = "following" | "followers";
  * 목록 속 사람은 내가 팔로우한 사람이면 그 사람 화면으로 잇고, 아니면 그 자리에서 팔로우한다
  * (친구 화면은 팔로우한 사람만 열린다).
  */
-export async function FriendFollowList({ id, kind }: { id: string; kind: FollowListKind }) {
+export async function FriendFollowList({ id, kind, size }: { id: string; kind: FollowListKind; size: number }) {
   const viewer = await requireUser();
   const t = await getT(social);
   const friend = await prisma.user.findFirst({
@@ -30,12 +31,13 @@ export async function FriendFollowList({ id, kind }: { id: string; kind: FollowL
   });
   if (!friend) notFound();
 
-  const [rows, myFollowing] = await Promise.all([
+  const [fetched, myFollowing] = await Promise.all([
     kind === "following"
       ? prisma.follow
           .findMany({
             where: { followerId: friend.id, following: { nickname: { not: null }, ...notBlockedWith(viewer.id) } },
             orderBy: { createdAt: "desc" },
+            take: size + 1,
             select: { following: { select: { id: true, nickname: true, profileImage: true, avatarCharacter: true } } },
           })
           .then((list) => list.map((row) => row.following))
@@ -43,11 +45,13 @@ export async function FriendFollowList({ id, kind }: { id: string; kind: FollowL
           .findMany({
             where: { followingId: friend.id, follower: { nickname: { not: null }, ...notBlockedWith(viewer.id) } },
             orderBy: { createdAt: "desc" },
+            take: size + 1,
             select: { follower: { select: { id: true, nickname: true, profileImage: true, avatarCharacter: true } } },
           })
           .then((list) => list.map((row) => row.follower)),
     prisma.follow.findMany({ where: { followerId: viewer.id }, select: { followingId: true } }),
   ]);
+  const { rows, hasMore } = pageOfList(fetched, size);
   const following = new Set(myFollowing.map((follow) => follow.followingId));
 
   return (
@@ -104,6 +108,12 @@ export async function FriendFollowList({ id, kind }: { id: string; kind: FollowL
             );
           })}
         </ul>
+      )}
+
+      {hasMore && (
+        <Link prefetch={false} href={`?n=${size + FOLLOW_LIST_STEP}`} className="self-center text-sm text-brand">
+          {t("more")}
+        </Link>
       )}
     </div>
   );

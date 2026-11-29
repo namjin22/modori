@@ -210,6 +210,8 @@ model Todo {
   @@index([userId, date])
   @@index([userId, done, doneAt]) // 피드 조회용
   @@index([parentId])
+  // 카테고리를 지울 때 FK(ON DELETE SET NULL)와 그 카테고리의 할 일 찾기가 전체 표를 훑지 않게.
+  @@index([categoryId])
 }
 
 enum RoutineFreq {
