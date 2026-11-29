@@ -8,7 +8,7 @@ import { formatTime, parseTime } from "@/lib/event-time";
 import { LIMITS } from "@/lib/limits";
 import { MCP_LIMITS } from "@/lib/mcp/inputs";
 import { normalizeRule, ruleProblem } from "@/lib/mcp/routine-rule";
-import { BULK_TRANSACTION, dayText, fail, ok, parseDay, pruneBatches, writeLimited, type McpContext, type ToolResult } from "@/lib/mcp/shared";
+import { BULK_TRANSACTION, dayText, fail, ok, parseDay, pruneBatches, publishingBlocked, writeLimited, type McpContext, type ToolResult } from "@/lib/mcp/shared";
 import type { Snapshot } from "@/lib/mcp/snapshot";
 import { prisma } from "@/lib/prisma";
 import { settleSubTodos } from "@/lib/sub-todos";
@@ -142,6 +142,8 @@ async function deleteNamedColor(ctx: McpContext, input: { id: string }): Promise
 async function createTodoCategory(ctx: McpContext, input: { name: string; color: string; isPublic?: boolean }): Promise<ToolResult> {
   const limited = writeLimited(ctx);
   if (limited) return limited;
+  const blocked = publishingBlocked(ctx, input.isPublic === true);
+  if (blocked) return blocked;
 
   const count = await prisma.category.count({ where: { userId: ctx.userId, archivedAt: null } });
   if (count >= LIMITS.categories) return fail(`The limit is ${LIMITS.categories} categories (you have ${count}). Delete or reuse one.`);
@@ -159,6 +161,8 @@ async function updateTodoCategory(ctx: McpContext, input: { id: string; name?: s
   const limited = writeLimited(ctx);
   if (limited) return limited;
   if (input.name === undefined && input.color === undefined && input.isPublic === undefined) return fail("Give at least one of name, color or isPublic to change.");
+  const blocked = publishingBlocked(ctx, input.isPublic === true);
+  if (blocked) return blocked;
 
   const before = await prisma.category.findFirst({ where: { id: input.id, userId: ctx.userId }, select: { id: true, name: true, color: true, isPublic: true } });
   if (!before) return fail("Category not found.");
@@ -271,6 +275,8 @@ async function routineCount(userId: string): Promise<number> {
 export async function createRoutine(ctx: McpContext, input: RoutineInput): Promise<ToolResult> {
   const limited = writeLimited(ctx);
   if (limited) return limited;
+  const blocked = publishingBlocked(ctx, input.isPublic === true);
+  if (blocked) return blocked;
 
   const startDate = input.startDate === undefined ? todayIn(ctx.timezone) : parseDay(input.startDate);
   const endDate = input.endDate === undefined ? null : parseDay(input.endDate);
@@ -371,6 +377,8 @@ const describeRule = (row: { freq: RoutineFreq; byWeekday: number[]; byMonthday:
 export async function updateRoutine(ctx: McpContext, input: RoutineUpdate): Promise<ToolResult> {
   const limited = writeLimited(ctx);
   if (limited) return limited;
+  const blocked = publishingBlocked(ctx, input.isPublic === true);
+  if (blocked) return blocked;
   if (Object.entries(input).every(([key, value]) => key === "id" || key === "kind" || value === undefined)) return fail("Give at least one field to change besides id.");
 
   const todoRoutine = await prisma.routine.findFirst({ where: { id: input.id, userId: ctx.userId } });

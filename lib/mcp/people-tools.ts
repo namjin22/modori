@@ -8,7 +8,7 @@ import { isCharacterId } from "@/lib/characters";
 import { expandEventRoutines } from "@/lib/event-routine";
 import { formatTime } from "@/lib/event-time";
 import { MCP_LIMITS } from "@/lib/mcp/inputs";
-import { dayText, fail, isRange, ok, readRange, socialLimited, writeLimited, type McpContext, type ToolResult } from "@/lib/mcp/shared";
+import { dayText, fail, isRange, ok, publishingBlocked, readRange, socialLimited, writeLimited, type McpContext, type ToolResult } from "@/lib/mcp/shared";
 import { isNicknameTaken, normalizeNickname, validateNickname } from "@/lib/nickname";
 import { followNotice, reactionNotice } from "@/lib/notices";
 import { prisma } from "@/lib/prisma";
@@ -67,6 +67,9 @@ export async function updateProfile(ctx: McpContext, input: { nickname?: string;
   const limited = writeLimited(ctx);
   if (limited) return limited;
   if (input.nickname === undefined && input.bio === undefined && input.avatarCharacter === undefined) return fail("Give at least one of nickname, bio or avatarCharacter.");
+  // 닉네임·소개는 다른 사람에게 그대로 보인다. 친구의 글을 읽는 토큰이 쓰면 그 글의 숨은 지시가 내 프로필에 옮겨질 수 있다.
+  const blocked = publishingBlocked(ctx, input.nickname !== undefined || input.bio !== undefined);
+  if (blocked) return blocked;
 
   const data: Prisma.UserUpdateInput = {};
   if (input.nickname !== undefined) {

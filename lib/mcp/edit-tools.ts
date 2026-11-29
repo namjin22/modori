@@ -14,6 +14,7 @@ import {
   ok,
   parseDay,
   pruneBatches,
+  publishingBlocked,
   writeLimited,
   type McpContext,
   type ToolResult,
@@ -37,9 +38,11 @@ export async function updateTodos(ctx: McpContext, input: { updates: TodoUpdate[
 
   const ids = input.updates.map((update) => update.id);
   if (new Set(ids).size !== ids.length) return fail("Each todo id may appear only once per call.");
+  const blocked = publishingBlocked(ctx, input.updates.some((update) => update.memoPublic === true));
+  if (blocked) return blocked;
   const [rows, categories] = await Promise.all([
     prisma.todo.findMany({ where: { id: { in: ids }, userId: ctx.userId } }),
-    prisma.category.findMany({ where: { userId: ctx.userId, archivedAt: null }, select: { id: true, name: true } }),
+    prisma.category.findMany({ where: { userId: ctx.userId, archivedAt: null }, select: { id: true, name: true, isPublic: true } }),
   ]);
   const found = new Map(rows.map((row) => [row.id, row]));
   const byId = new Map(categories.map((category) => [category.id, category]));
@@ -62,6 +65,12 @@ export async function updateTodos(ctx: McpContext, input: { updates: TodoUpdate[
       const category = byId.get(update.category) ?? byName.get(update.category.trim().toLowerCase());
       if (!category) {
         problems.push(`updates[${index}].category "${update.category}" was not found. Available: ${categories.map((each) => each.name).join(", ") || "(none)"}.`);
+        return;
+      }
+      // 비공개 카테고리의 할 일을 공개 카테고리로 옮기는 것도 팔로워에게 보이게 만드는 일이다.
+      const wasPublic = categories.find((each) => each.id === row.categoryId)?.isPublic === true;
+      if (ctx.allowFriends && category.isPublic && !wasPublic) {
+        problems.push(`updates[${index}].category "${update.category}" is public, and this token can read friends' posts, so it cannot move a todo into a category that followers can see. Do this in the modori app, or use a token without friend access.`);
         return;
       }
       categoryId = category.id;
@@ -239,6 +248,8 @@ function touchesNamedColor(updates: EventUpdate[]): boolean {
 export async function updateEvents(ctx: McpContext, input: { updates: EventUpdate[] }): Promise<ToolResult> {
   const limited = writeLimited(ctx);
   if (limited) return limited;
+  const blocked = publishingBlocked(ctx, input.updates.some((update) => update.isPublic === true || update.memoPublic === true));
+  if (blocked) return blocked;
 
   const ids = input.updates.map((update) => update.id);
   if (new Set(ids).size !== ids.length) return fail("Each event id may appear only once per call.");

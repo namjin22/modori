@@ -33,6 +33,18 @@ export function fail(error: string, extra: Record<string, unknown> = {}): ToolRe
   return { isError: true, content: [{ type: "text", text: JSON.stringify({ error, ...extra }) }] };
 }
 
+/**
+ * 친구의 글을 읽을 수 있는 토큰(allowFriends)은 팔로워에게 보이는 범위를 넓히거나(비공개 → 공개) 프로필 글을 바꾸지 못한다.
+ * 친구가 쓴 글이 AI에게 그대로 가므로, 그 글에 숨긴 지시를 넣어 AI가 내 비공개 할 일·메모·일정을 공개로 돌리거나
+ * 프로필에 옮겨 적게 만들 수 있다(프롬프트 주입). 범위를 좁히는 것(공개 → 비공개)은 막지 않는다.
+ */
+export function publishingBlocked(ctx: McpContext, widening: boolean): ToolResult | null {
+  if (!widening || !ctx.allowFriends) return null;
+  return fail(
+    "This token can read friends' posts, so it cannot make anything visible to followers or edit the public profile: text written by a friend could carry hidden instructions. Do this in the modori app, or use a token without friend access.",
+  );
+}
+
 /** 바꾸는 도구(만들기·고치기·지우기·되돌리기)는 읽기보다 더 좁게 센다. 10번까지 한꺼번에, 이후 6초에 한 번. */
 const WRITE_RULE: RateRule = { capacity: 10, refillPerSecond: 1 / 6 };
 
