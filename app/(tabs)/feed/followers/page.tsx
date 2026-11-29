@@ -12,6 +12,7 @@ import { followUser } from "../actions";
 import { Avatar } from "@/components/avatar";
 import { BackLink } from "@/components/back-link";
 import { avatarUrl } from "@/lib/avatar";
+import { FOLLOW_LIST_STEP, pageOfList, readListSize } from "@/lib/follow-list";
 import { social } from "@/lib/i18n/messages/social";
 import { getT } from "@/lib/i18n/server";
 
@@ -20,14 +21,16 @@ import { getT } from "@/lib/i18n/server";
  * 친구 화면(/feed/u/[id])은 내가 팔로우한 사람만 볼 수 있어서, 아직 팔로우하지 않은
  * 사람은 이름에 링크를 걸지 않고 맞팔로우 버튼을 둔다.
  */
-export default async function FollowersPage() {
+export default async function FollowersPage({ searchParams }: { searchParams: Promise<{ n?: string }> }) {
   const user = await requireUser();
   const t = await getT(social);
+  const size = readListSize((await searchParams).n);
 
-  const [followers, myFollowing] = await Promise.all([
+  const [rows, myFollowing] = await Promise.all([
     prisma.follow.findMany({
       where: { followingId: user.id },
       orderBy: { createdAt: "desc" },
+      take: size + 1,
       select: {
         follower: { select: { id: true, nickname: true, profileImage: true, avatarCharacter: true } },
       },
@@ -37,6 +40,7 @@ export default async function FollowersPage() {
       select: { followingId: true },
     }),
   ]);
+  const { rows: followers, hasMore } = pageOfList(rows, size);
   const following = new Set(myFollowing.map((follow) => follow.followingId));
 
   return (
@@ -100,6 +104,12 @@ export default async function FollowersPage() {
             );
           })}
         </ul>
+      )}
+
+      {hasMore && (
+        <Link prefetch={false} href={`?n=${size + FOLLOW_LIST_STEP}`} className="self-center text-sm text-brand">
+          {t("more")}
+        </Link>
       )}
     </div>
   );

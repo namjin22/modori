@@ -5,6 +5,15 @@ import { doneNotice } from "@/lib/notices";
 import { prisma } from "@/lib/prisma";
 import { sendPushToUser, shouldNotify } from "@/lib/push";
 
+// 알림은 최근 것만 본다. 알림 화면을 한 번도 안 연 사람은 기준 시각(lastSeenAt)이 가입 때라서, 안 막으면 매 요청마다 친구 전원의 지난 기록을 집계한다.
+export const FRIEND_DONE_DAYS = 30;
+
+/** 친구 끝냄 알림을 세는 시작 시각: 마지막으로 본 시각과 30일 전 중 나중 것. */
+export function friendDoneSince(since?: Date, now: Date = new Date()): Date {
+  const floor = new Date(now.getTime() - FRIEND_DONE_DAYS * 24 * 60 * 60 * 1000);
+  return since && since > floor ? since : floor;
+}
+
 /**
  * 친구가 할 일을 끝냈을 때의 알림(2026-10-17 요청). 소셜 탭의 알림 목록·뱃지, 그리고 모바일 앱 푸시.
  * 보이는 범위는 피드와 같다: 내가 팔로우한, 차단 관계가 없는 사람의 공개 카테고리에서 끝낸 일.
@@ -14,7 +23,7 @@ export function friendDoneWhere(viewerId: string, since?: Date): Prisma.TodoWher
   return {
     done: true,
     category: { isPublic: true },
-    ...(since && { doneAt: { gt: since } }),
+    doneAt: { gt: friendDoneSince(since) },
     user: { nickname: { not: null }, followers: { some: { followerId: viewerId } }, ...notBlockedWith(viewerId) },
   };
 }

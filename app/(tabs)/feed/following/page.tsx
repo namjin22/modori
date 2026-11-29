@@ -12,20 +12,24 @@ import { unfollowUser } from "../actions";
 import { Avatar } from "@/components/avatar";
 import { BackLink } from "@/components/back-link";
 import { avatarUrl } from "@/lib/avatar";
+import { FOLLOW_LIST_STEP, pageOfList, readListSize } from "@/lib/follow-list";
 import { social } from "@/lib/i18n/messages/social";
 import { getT } from "@/lib/i18n/server";
 
-export default async function FollowingPage() {
+export default async function FollowingPage({ searchParams }: { searchParams: Promise<{ n?: string }> }) {
   const user = await requireUser();
   const t = await getT(social);
+  const size = readListSize((await searchParams).n);
 
-  const following = await prisma.follow.findMany({
+  const rows = await prisma.follow.findMany({
     where: { followerId: user.id },
     orderBy: { createdAt: "desc" },
+    take: size + 1,
     select: {
       following: { select: { id: true, nickname: true, profileImage: true, avatarCharacter: true } },
     },
   });
+  const { rows: following, hasMore } = pageOfList(rows, size);
 
   return (
     <div className="flex flex-col gap-6">
@@ -68,6 +72,12 @@ export default async function FollowingPage() {
             </li>
           ))}
         </ul>
+      )}
+
+      {hasMore && (
+        <Link prefetch={false} href={`?n=${size + FOLLOW_LIST_STEP}`} className="self-center text-sm text-brand">
+          {t("more")}
+        </Link>
       )}
     </div>
   );
