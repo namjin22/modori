@@ -3,6 +3,7 @@ import { expect, test as base, type APIRequestContext, type Page } from "@playwr
 import { generateApiToken } from "@/lib/api-token-secret";
 import { addDays, formatKST, parseKSTDate, todayIn } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
+import { LIMITS } from "@/lib/limits";
 
 import { RUN_TAG } from "./run-tag";
 import { homeReady } from "./todo-helpers";
@@ -194,17 +195,17 @@ test("한 번 부르면 전부 되거나 하나도 안 된다", async ({ request
   expect(await prisma.todo.count({ where: { userId: account.id } })).toBe(0);
 });
 
-test("하루 상한(50개)을 새로 만들 개수까지 합쳐서 막는다", async ({ request, account }) => {
+test("하루 상한을 새로 만들 개수까지 합쳐서 막는다", async ({ request, account }) => {
   const { token } = await makeToken(account.id, "WRITE");
-  await prisma.todo.createMany({ data: Array.from({ length: 49 }, (_, index) => ({ userId: account.id, content: `채움 ${index}`, date: parseKSTDate(TODAY), order: index })) });
+  await prisma.todo.createMany({ data: Array.from({ length: LIMITS.todosPerDay - 1 }, (_, index) => ({ userId: account.id, content: `채움 ${index}`, date: parseKSTDate(TODAY), order: index })) });
 
   const over = await call(request, token, "create_todos", { todos: [{ content: "하나", date: TODAY }, { content: "둘", date: TODAY }] });
   expect(over.failed).toBe(true);
-  expect(await prisma.todo.count({ where: { userId: account.id, date: parseKSTDate(TODAY) } })).toBe(49);
+  expect(await prisma.todo.count({ where: { userId: account.id, date: parseKSTDate(TODAY) } })).toBe(LIMITS.todosPerDay - 1);
 
   const one = await call(request, token, "create_todos", { todos: [{ content: "하나", date: TODAY }] });
   expect(one.failed).toBe(false);
-  expect(await prisma.todo.count({ where: { userId: account.id, date: parseKSTDate(TODAY) } })).toBe(50);
+  expect(await prisma.todo.count({ where: { userId: account.id, date: parseKSTDate(TODAY) } })).toBe(LIMITS.todosPerDay);
 
   // 옮기기도 같은 상한을 지킨다.
   const other = await seedTodo(account.id, day(1), "옮길 일");
