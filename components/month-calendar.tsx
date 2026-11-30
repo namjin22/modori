@@ -80,7 +80,8 @@ export function MonthCalendar({
   summaries: Map<string, DaySummary>;
   eventsByDate: Map<string, CalendarEvent[]>;
   dayHref: (dateKey: string) => string;
-  monthHref: (monthKey: string) => string;
+  // 달을 넘기면 고른 날도 그 달 안으로 옮긴다: 이전 달은 그 달의 마지막 날, 다음 달은 첫날, 이번 달은 오늘. 안 그러면 "12월 1일인데 달력은 11월"로 어긋난다.
+  monthHref: (monthKey: string, dateKey: string) => string;
 }) {
   const t = translator(datetime, locale);
   const monthKey = formatMonthKST(monthStart);
@@ -107,21 +108,21 @@ export function MonthCalendar({
         <div className="flex items-center gap-1">
           {!isThisMonth && (
             <Link prefetch={false}
-              href={monthHref(formatMonthKST(today))}
+              href={monthHref(formatMonthKST(today), formatKST(today))}
               className="rounded-full px-3 py-1 text-xs text-brand hover:bg-surface-hover"
             >
               {t("thisMonth")}
             </Link>
           )}
           <IntentLink
-            href={monthHref(formatMonthKST(addMonths(monthStart, -1)))}
+            href={monthHref(formatMonthKST(addMonths(monthStart, -1)), formatKST(addDays(monthStart, -1)))}
             aria-label={t("prevMonth")}
             className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-hover"
           >
             ‹
           </IntentLink>
           <IntentLink
-            href={monthHref(formatMonthKST(addMonths(monthStart, 1)))}
+            href={monthHref(formatMonthKST(addMonths(monthStart, 1)), formatKST(addMonths(monthStart, 1)))}
             aria-label={t("nextMonth")}
             className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-surface-hover"
           >
@@ -152,7 +153,7 @@ export function MonthCalendar({
         <SwapIn swapKey={monthKey}>
           <DayGrid editable={editableEvents}>
             {leadingDays.map((day) => (
-              <OtherMonthDay key={formatKST(day)} day={day} compact={compact} />
+              <OtherMonthDay key={formatKST(day)} day={day} compact={compact} href={monthHref(formatMonthKST(day), formatKST(day))} label={t("otherMonthDay", { month: day.getUTCMonth() + 1, day: day.getUTCDate() })} />
             ))}
 
             {days.map((day) => {
@@ -235,7 +236,7 @@ export function MonthCalendar({
             })}
 
             {trailingDays.map((day) => (
-              <OtherMonthDay key={formatKST(day)} day={day} compact={compact} />
+              <OtherMonthDay key={formatKST(day)} day={day} compact={compact} href={monthHref(formatMonthKST(day), formatKST(day))} label={t("otherMonthDay", { month: day.getUTCMonth() + 1, day: day.getUTCDate() })} />
             ))}
           </DayGrid>
         </SwapIn>
@@ -274,11 +275,17 @@ function DayGrid({ editable, children }: { editable: boolean; children: ReactNod
   return <EventDragGrid className={className}>{children}</EventDragGrid>;
 }
 
-/** 달력 첫 줄·마지막 줄에서 앞뒤 달에 걸친 날. 흐리게 숫자만 보이고 누를 수 없다(스크린 리더에도 읽히지 않는다). */
-function OtherMonthDay({ day, compact }: { day: Date; compact: boolean }) {
+/** 달력 첫 줄·마지막 줄에서 앞뒤 달에 걸친 날. 흐리게 숫자만 보이고, 누르면 그 달로 넘어가 그 날이 골라진다(2026-11-30 요청). */
+function OtherMonthDay({ day, compact, href, label }: { day: Date; compact: boolean; href: string; label: string }) {
   return (
-    <div aria-hidden data-other-month className={`flex flex-col items-center px-0.5 py-1 ${compact ? "min-h-10" : "min-h-11 sm:min-h-16"}`}>
+    <IntentLink
+      href={href}
+      aria-label={label}
+      draggable={false}
+      data-other-month
+      className={`flex flex-col items-center rounded-lg px-0.5 py-1 transition-colors hover:bg-surface-hover ${compact ? "min-h-10" : "min-h-11 sm:min-h-16"}`}
+    >
       <span className="flex size-6 items-center justify-center text-xs text-muted opacity-50">{day.getUTCDate()}</span>
-    </div>
+    </IntentLink>
   );
 }

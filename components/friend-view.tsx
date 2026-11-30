@@ -123,7 +123,7 @@ export function FriendView({ profile, data }: { profile: ReactNode; data: Friend
             eventsByDate={spreadEvents(data.events, monthStart, endOfMonthKST(monthStart))}
             dayHref={hrefFor}
             locale={locale}
-            monthHref={(month) => `${basePath}?date=${selected}&month=${month}`}
+            monthHref={(month, date) => `${basePath}?date=${date}&month=${month}`}
             onSelectDay={select}
             // 내 화면과 같이 달력 바로 아래에 그날의 일기 카드를 둔다(2026-11-26 요청).
             footer={<FriendDiaryCard friendId={data.friendId} date={selected} today={data.today} entry={data.diaries.find((diary) => diary.date === selected)?.entry ?? null} />}

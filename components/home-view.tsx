@@ -164,7 +164,7 @@ export function HomeView({ data }: { data: HomeData }) {
               eventsByDate={spreadEvents(data.events, monthStart, endOfMonthKST(monthStart))}
               dayHref={hrefFor}
               locale={locale}
-              monthHref={(month) => `/?date=${selected}&month=${month}`}
+              monthHref={(month, date) => `/?date=${date}&month=${month}`}
               onSelectDay={select}
               editableEvents
               // 달력 바로 아래, 예전에 "이번 달 완료 N개"가 있던 자리(2026-11-18 요청). 그 글은 지웠다.
