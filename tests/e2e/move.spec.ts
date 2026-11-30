@@ -2,6 +2,7 @@ import { expect, test as base, type Page } from "@playwright/test";
 
 import { addDays, formatKST, formatMonthDayKST, todayKST } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
+import { LIMITS } from "@/lib/limits";
 
 import { addTodo, chooseDate, homeReady, openTodo } from "./todo-helpers";
 
@@ -185,15 +186,15 @@ test("오늘이 가득 차 있으면 들어가는 만큼만 옮기고 남은 수
   const yesterday = addDays(today, -1);
   await prisma.todo.createMany({
     data: [
-      // 오늘은 49개가 차 있어 하나만 더 들어간다(하루 50개).
-      ...Array.from({ length: 49 }, (_, order) => ({ userId: user.id, categoryId: category.id, date: today, content: `오늘 ${order}`, order })),
+      // 오늘은 상한보다 1개 모자라게 차 있어 하나만 더 들어간다.
+      ...Array.from({ length: LIMITS.todosPerDay - 1 }, (_, order) => ({ userId: user.id, categoryId: category.id, date: today, content: `오늘 ${order}`, order })),
       ...Array.from({ length: 3 }, (_, order) => ({ userId: user.id, categoryId: category.id, date: yesterday, content: `밀린 ${order}`, order })),
     ],
   });
   await page.goto(`/?date=${formatKST(yesterday)}`);
   await page.getByRole("button", { name: "안 끝낸 일 3개 모두 오늘 하기" }).click();
   await expect(page.getByText("오늘 넣을 수 있는 1개만 옮겼어요. 2개가 남았어요")).toBeVisible();
-  expect(await prisma.todo.count({ where: { userId: user.id, date: today } })).toBe(50);
+  expect(await prisma.todo.count({ where: { userId: user.id, date: today } })).toBe(LIMITS.todosPerDay);
   expect(await prisma.todo.count({ where: { userId: user.id, date: yesterday } })).toBe(2);
 });
 

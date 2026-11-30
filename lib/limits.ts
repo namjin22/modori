@@ -5,7 +5,8 @@
  * 있어서, 상한이 없으면 한 사람이 할 일 수백만 개로 VM 디스크(20GB)를 채울 수 있다.
  */
 export const LIMITS = {
-  todosPerDay: 50,
+  // 2026-11-30에 50에서 150으로 올렸다(할 일을 한꺼번에 많이 적는 사용자 요청, docs/decisions.md).
+  todosPerDay: 150,
   categories: 10,
   routines: 50,
   events: 1000,

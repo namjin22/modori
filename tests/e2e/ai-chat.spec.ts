@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { addDays, formatKST, parseKSTDate, todayIn } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
+import { LIMITS } from "@/lib/limits";
 
 import { RUN_TAG } from "./run-tag";
 
@@ -283,16 +284,16 @@ test("짧은 시간에 너무 많이 보내면 막힌다(AI에게 가지 않는�
   expect(await (await page.request.post("/api/ai/chat", { data: { messages: [{ role: "user", text: "x" }] } })).json()).toMatchObject({ ok: false, error: "limit-burst" });
 });
 
-test("서버는 제안을 다시 검사한다: 하루 50개를 넘으면 아무것도 넣지 않는다. 잘못된 요청은 거절한다", async ({ page }) => {
+test("서버는 제안을 다시 검사한다: 하루 상한을 넘으면 아무것도 넣지 않는다. 잘못된 요청은 거절한다", async ({ page }) => {
   const { user } = await makeUser(page, "limit");
-  await prisma.todo.createMany({ data: Array.from({ length: 50 }, (_, index) => ({ userId: user.id, content: `채움 ${index}`, date: parseKSTDate(TODAY), order: index })) });
+  await prisma.todo.createMany({ data: Array.from({ length: LIMITS.todosPerDay }, (_, index) => ({ userId: user.id, content: `채움 ${index}`, date: parseKSTDate(TODAY), order: index })) });
   await page.goto("/ai");
 
   await say(page, "[꽉참] 하나 더");
   const card = page.getByRole("region", { name: "이렇게 넣을까요?" });
   await card.getByRole("button", { name: "모도리에 넣기 (1)" }).click();
   await expect(card.getByRole("alert")).toContainText("넣지 못했어요");
-  expect(await prisma.todo.count({ where: { userId: user.id } })).toBe(50);
+  expect(await prisma.todo.count({ where: { userId: user.id } })).toBe(LIMITS.todosPerDay);
 
   // 형식이 틀린 요청·너무 긴 요청.
   expect((await page.request.post("/api/ai/chat", { data: { messages: [] } })).status()).toBe(400);
@@ -366,15 +367,15 @@ test("AI가 세부 할 일까지 제안하면 미리보기에 큰 할 일 밑으
   expect(await prisma.todo.count({ where: { userId: user.id } })).toBe(2);
 });
 
-test("세부 할 일까지 넣으면 하루 상한(50개)을 넘을 때는 큰 할 일도 남기지 않고 아무것도 넣지 않는다", async ({ page }) => {
+test("세부 할 일까지 넣으면 하루 상한을 넘을 때는 큰 할 일도 남기지 않고 아무것도 넣지 않는다", async ({ page }) => {
   const { user } = await makeUser(page, "subfull");
-  // 내일이 47개: 큰 할 일 둘(49개)은 들어가도 세부 할 일 셋(52개)은 안 들어간다.
-  await prisma.todo.createMany({ data: Array.from({ length: 47 }, (_, index) => ({ userId: user.id, content: `채움 ${index}`, date: parseKSTDate(day(1)), order: index })) });
+  // 내일이 상한보다 3개 모자란 수: 큰 할 일 둘(상한 -1)은 들어가도 세부 할 일 셋(상한 +2)은 안 들어간다.
+  await prisma.todo.createMany({ data: Array.from({ length: LIMITS.todosPerDay - 3 }, (_, index) => ({ userId: user.id, content: `채움 ${index}`, date: parseKSTDate(day(1)), order: index })) });
   await page.goto("/ai");
   await say(page, "[세부] 상한 시험");
   const card = page.getByRole("region", { name: "이렇게 넣을까요?" });
   await card.getByRole("button", { name: "모도리에 넣기 (5)" }).click();
   await expect(card.getByRole("alert")).toContainText("넣지 못했어요");
-  await expect.poll(() => prisma.todo.count({ where: { userId: user.id } })).toBe(47);
+  await expect.poll(() => prisma.todo.count({ where: { userId: user.id } })).toBe(LIMITS.todosPerDay - 3);
   expect(await prisma.todo.count({ where: { userId: user.id, content: "포트폴리오 완성" } })).toBe(0);
 });

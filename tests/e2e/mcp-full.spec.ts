@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 import { formatKST, parseKSTDate } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
+import { LIMITS } from "@/lib/limits";
 
 import { RUN_TAG } from "./run-tag";
 import { homeReady } from "./todo-helpers";
@@ -138,7 +139,7 @@ test("지운 할 일을 되돌릴 때 그 날이 이미 꽉 찼으면 되돌리�
   const { token } = await makeToken(account.id, "FULL");
   const target = await seedTodo(account.id, TODAY, "지울 일");
   const deleted = await call(request, token, "delete_todos", { ids: [target.id] });
-  await prisma.todo.createMany({ data: Array.from({ length: 50 }, (_, index) => ({ userId: account.id, content: `채움 ${index}`, date: parseKSTDate(TODAY), order: index })) });
+  await prisma.todo.createMany({ data: Array.from({ length: LIMITS.todosPerDay }, (_, index) => ({ userId: account.id, content: `채움 ${index}`, date: parseKSTDate(TODAY), order: index })) });
 
   const undone = await call(request, token, "undo_batch", { batchId: deleted.data.batchId });
   expect(undone.failed).toBe(false);

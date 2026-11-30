@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { todayKST } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
+import { LIMITS } from "@/lib/limits";
 
 import { FIRST_CATEGORY, openTodo } from "./todo-helpers";
 
@@ -33,11 +34,11 @@ test.afterAll(async () => {
   await prisma.$disconnect();
 });
 
-test("하루 할 일 상한(50개)에 닿으면 이유를 알리고 적은 글자를 남긴다", async ({ page }) => {
+test("하루 할 일 상한에 닿으면 이유를 알리고 적은 글자를 남긴다", async ({ page }) => {
   const user = await prisma.user.findUniqueOrThrow({ where: { email: TEST_EMAIL } });
   const category = await prisma.category.findFirstOrThrow({ where: { userId: user.id } });
   await prisma.todo.createMany({
-    data: Array.from({ length: 50 }, (_, order) => ({
+    data: Array.from({ length: LIMITS.todosPerDay }, (_, order) => ({
       userId: user.id,
       categoryId: category.id,
       content: `채운 일 ${order}`,
@@ -52,16 +53,16 @@ test("하루 할 일 상한(50개)에 닿으면 이유를 알리고 적은 글�
   await input.fill("51번째 할 일");
   await input.press("Enter");
 
-  await expect(page.getByRole("status", { name: "알림" })).toContainText("하루에 50개까지");
+  await expect(page.getByRole("status", { name: "알림" })).toContainText(`하루에 ${LIMITS.todosPerDay}개까지`);
   await expect(input).toHaveValue("51번째 할 일");
-  expect(await prisma.todo.count({ where: { userId: user.id } })).toBe(50);
+  expect(await prisma.todo.count({ where: { userId: user.id } })).toBe(LIMITS.todosPerDay);
 });
 
 test("되돌리기도 하루 상한을 넘기지 않고 이유를 알린다", async ({ page }) => {
   const user = await prisma.user.findUniqueOrThrow({ where: { email: TEST_EMAIL } });
   const category = await prisma.category.findFirstOrThrow({ where: { userId: user.id } });
   await prisma.todo.createMany({
-    data: Array.from({ length: 50 }, (_, order) => ({
+    data: Array.from({ length: LIMITS.todosPerDay }, (_, order) => ({
       userId: user.id,
       categoryId: category.id,
       content: `채운 일 ${order}`,
@@ -81,8 +82,8 @@ test("되돌리기도 하루 상한을 넘기지 않고 이유를 알린다", as
   });
 
   await page.getByRole("button", { name: "되돌리기" }).click();
-  await expect(page.getByRole("status", { name: "알림" })).toContainText("하루에 50개까지");
-  expect(await prisma.todo.count({ where: { userId: user.id } })).toBe(50);
+  await expect(page.getByRole("status", { name: "알림" })).toContainText(`하루에 ${LIMITS.todosPerDay}개까지`);
+  expect(await prisma.todo.count({ where: { userId: user.id } })).toBe(LIMITS.todosPerDay);
 });
 
 test("카테고리가 10개면 추가 폼 대신 이유를 보여준다", async ({ page }) => {
