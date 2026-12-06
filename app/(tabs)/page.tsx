@@ -119,6 +119,8 @@ export default async function FeedPage({
         memoPublic: true,
         // 세부 할 일이면 큰 할 일의 id(2026-11-20). 화면이 큰 할 일 밑에 모아 그린다.
         parentId: true,
+        // 우선순위로 볼 때 지금 할 차례를 정한다(2026-12-07).
+        priority: true,
         category: { select: { id: true, name: true, color: true } },
         // 친구가 보낸 반응. 할 일 밑에 투두메이트처럼 보여준다(내가 내 일에 보낼 수는 없다).
         reactions: {
@@ -190,6 +192,7 @@ export default async function FeedPage({
     upcoming,
     tour,
     aiReady: isAiConfigured(),
+    priorityMode: user.priorityMode,
     diaries: diaryRows.map((row) => ({ date: formatKST(row.date), mood: row.mood, content: clipDiary(row.content) })),
   };
 

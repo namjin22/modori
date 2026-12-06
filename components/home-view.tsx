@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useOptimistic, useRef } from "react";
+import { useEffect, useOptimistic, useRef, useState } from "react";
 
 import { Avatar } from "@/components/avatar";
 import { useLocale, useT } from "@/components/locale-provider";
@@ -16,6 +16,7 @@ import { FirstTodoButton } from "@/components/first-todo-button";
 import { MonthCalendar } from "@/components/month-calendar";
 import { DayNavLink, isModifiedClick, useMonthDay } from "@/components/month-day";
 import { BulkMove } from "@/components/move-undone-button";
+import { PriorityFocus } from "@/components/priority-focus";
 import { ScheduledRoutineRow } from "@/components/scheduled-routine-row";
 import { SwapIn } from "@/components/swap-in";
 import { TodoBoard } from "@/components/todo-board";
@@ -30,6 +31,7 @@ import type { Locale } from "@/lib/i18n";
 import { dayHeading } from "@/lib/i18n/format";
 import { todos as todoMessages } from "@/lib/i18n/messages/todos";
 import { groupByCategory } from "@/lib/group-by-category";
+import { priorityQueue } from "@/lib/priority";
 import type { ScheduledRoutine } from "@/lib/routine-todos";
 import type { TourMode } from "@/lib/tutorial";
 
@@ -55,6 +57,8 @@ export type HomeData = {
   aiReady: boolean;
   // 받아 둔 기간의 일기 맛보기(2026-11-17). 하루 화면에 그날 것을 보인다.
   diaries: (HomeDiary & { date: string })[];
+  // "우선순위로 보기"(2026-12-07). 켜져 있으면 오늘 화면의 할 일 자리에 지금 할 차례인 일 하나만 보인다.
+  priorityMode: boolean;
 };
 
 function formatHeading(locale: Locale, key: string): string {
@@ -121,6 +125,13 @@ export function HomeView({ data }: { data: HomeData }) {
     ...group,
     items: [...group.items].sort((a, b) => Number(a.done) - Number(b.done)),
   }));
+
+  // 우선순위로 볼 때(오늘만): 피드와 같은 차례로 늘어놓은 큰 할 일에서, 순위를 정한 일 먼저 안 끝낸 일을 하나씩(lib/priority.ts).
+  // "모두 보기"는 이 화면에 머무는 동안만 펼친다. 다시 들어오면 하나만 보인다.
+  const [showAll, setShowAll] = useState(false);
+  const focus = data.priorityMode && isToday && todos.length > 0;
+  const queue = focus ? priorityQueue(todoGroups.flatMap((group) => group.items)) : [];
+  const current = queue[0];
 
   const dayNav = (target: string, label: string, glyph: string) => (
     <DayNavLink href={stepHref(target)} onSelect={stepsInPlace(target) ? () => select(target) : undefined} label={label}>
@@ -216,6 +227,14 @@ export function HomeView({ data }: { data: HomeData }) {
                   {t("aiHelper")}
                 </Link>
               )}
+              {/* 우선순위(2026-12-07 요청: AI 도우미 옆). 켜 둔 동안은 글자를 브랜드 색으로 둬 켜져 있는 것이 보이게 한다. */}
+              <Link
+                prefetch={false}
+                href="/priority"
+                className={`flex h-8 items-center rounded-full bg-surface px-3 text-sm hover:text-foreground min-[360px]:px-3.5 ${data.priorityMode ? "font-semibold text-brand" : "text-muted"}`}
+              >
+                {t("priority")}
+              </Link>
               {/* 일기 버튼은 뺐다(2026-11-18 요청). 보고 있는 날의 일기는 달력 밑 카드에서 보고 쓰고, 목록은 쓰는 화면의 "일기 목록으로"로 간다. */}
               <ManageMenu />
             </nav>
@@ -246,42 +265,71 @@ export function HomeView({ data }: { data: HomeData }) {
               )}
               canCelebrate={scheduled.length === 0}
             >
-              <TodoBoard
-                date={selected}
-                groups={todoGroups.map((group) => ({
-                  key: group.key,
-                  categoryId: group.categoryId,
-                  label: group.name,
-                  droppable: !group.archived,
-                  header: (
-                    <CategoryAdder
-                      categoryId={group.categoryId}
-                      name={group.name}
-                      color={group.color}
-                      isPublic={group.isPublic}
-                      archived={group.archived || group.categoryId === null}
-                      date={selected}
-                      count={group.items.length > 0 ? `${withSubs(group.items).filter((todo) => todo.done).length}/${withSubs(group.items).length}` : null}
-                    />
-                  ),
-                  items: group.items.map((todo) => ({
-                    id: todo.id,
-                    label: todo.content,
-                    done: todo.done,
-                    node: (
+              {focus && !showAll ? (
+                <PriorityFocus
+                  current={
+                    current ? (
+                      // 차례가 넘어가면 다른 할 일이다. key가 없으면 앞 할 일의 줄(체크 중·창 열림 상태)을 그대로 이어 쓴다.
                       <TodoRow
-                        todo={todo}
+                        key={current.id}
+                        todo={current}
                         date={selected}
                         quickMove={quickMove}
-                        received={todo.received}
-                        saving={todo.id.startsWith(PENDING_PREFIX)}
+                        received={current.received}
+                        saving={current.id.startsWith(PENDING_PREFIX)}
                         categories={data.categories}
-                        subTodos={subsOf.get(todo.id)}
+                        subTodos={subsOf.get(current.id)}
                       />
-                    ),
-                  })),
-                }))}
-              />
+                    ) : null
+                  }
+                  remaining={Math.max(queue.length - 1, 0)}
+                  onShowAll={() => setShowAll(true)}
+                />
+              ) : (
+                <>
+                  {focus && (
+                    <button type="button" onClick={() => setShowAll(false)} className="self-end rounded-full px-3 py-1 text-sm text-brand hover:bg-surface-hover">
+                      {t("priorityShowOne")}
+                    </button>
+                  )}
+                  <TodoBoard
+                    date={selected}
+                    groups={todoGroups.map((group) => ({
+                      key: group.key,
+                      categoryId: group.categoryId,
+                      label: group.name,
+                      droppable: !group.archived,
+                      header: (
+                        <CategoryAdder
+                          categoryId={group.categoryId}
+                          name={group.name}
+                          color={group.color}
+                          isPublic={group.isPublic}
+                          archived={group.archived || group.categoryId === null}
+                          date={selected}
+                          count={group.items.length > 0 ? `${withSubs(group.items).filter((todo) => todo.done).length}/${withSubs(group.items).length}` : null}
+                        />
+                      ),
+                      items: group.items.map((todo) => ({
+                        id: todo.id,
+                        label: todo.content,
+                        done: todo.done,
+                        node: (
+                          <TodoRow
+                            todo={todo}
+                            date={selected}
+                            quickMove={quickMove}
+                            received={todo.received}
+                            saving={todo.id.startsWith(PENDING_PREFIX)}
+                            categories={data.categories}
+                            subTodos={subsOf.get(todo.id)}
+                          />
+                        ),
+                      })),
+                    }))}
+                  />
+                </>
+              )}
             </TodoProgress>
 
             {data.categories.length > 0 && todos.length === 0 && scheduled.length === 0 && (

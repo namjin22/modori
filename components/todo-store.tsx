@@ -16,6 +16,8 @@ export type HomeTodo = {
   memoPublic?: boolean;
   // 세부 할 일이면 큰 할 일의 id(2026-11-20). 큰 할 일이거나 보통 할 일이면 비어 있다.
   parentId?: string | null;
+  // 우선순위 화면에서 매긴 순위(2026-12-07). 비어 있으면 안 정함. 우선순위로 볼 때 지금 할 차례를 정한다.
+  priority?: number | null;
   // 끝낸 시각(ms). 달력 칸이 끝낸 차례대로 차도록 정렬하는 데만 쓴다.
   doneAt: number | null;
   category: { id: string; name: string; color: string } | null;
