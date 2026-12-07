@@ -59,3 +59,7 @@ docs/promo/*.wav
 # 앱 서명 키는 절대 올리지 않는다(docs/mobile-release.md)
 *.jks
 *.keystore
+
+# 사람마다 다른 도구 설정. 함께 쓰는 Claude Code 규칙은 .claude/settings.json에 둔다.
+.claude/settings.local.json
+.vscode/
