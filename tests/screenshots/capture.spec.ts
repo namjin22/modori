@@ -146,6 +146,12 @@ for (const viewport of STORE || IOS ? [] : VIEWPORTS) {
       ["07-stats", "/stats"],
       ["08-mypage", "/settings"],
       ["17-ai-connection", "/settings/ai"],
+      // 일기와 AI 도우미(2026-11-17). 번호는 둘러보기(18~20) 뒤에 이어 붙인다.
+      ["21-diary", "/diary"],
+      // 2026-11-24부터 /diary/<날짜>는 읽는 화면이다. 22번은 계속 쓰는 화면을 찍는다.
+      ["22-diary-write", `/diary/${formatKST(today)}/edit`],
+      ["23-friend-diary", `/feed/u/${seeded.friendId}/diary`],
+      ["24-ai-helper", "/ai"],
     ];
     for (const [name, url] of screens) {
       await page.goto(url);
