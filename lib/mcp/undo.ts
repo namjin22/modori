@@ -30,6 +30,8 @@ export async function restoreSnapshot(ctx: McpContext, snapshot: Snapshot): Prom
   switch (snapshot.kind) {
     case "todos-deleted":
       return restoreTodos(ctx, snapshot.rows);
+    case "todo-priorities":
+      return revertPriorities(ctx, snapshot.rows);
     case "todos-updated":
       return revertTodos(ctx, snapshot.rows);
     case "events-deleted":
@@ -113,6 +115,8 @@ async function restoreTodos(ctx: McpContext, rows: Rows<"todos-deleted">): Promi
           memo: row.memo,
           memoPublic: row.memoPublic,
           parentId,
+          // 세부 할 일로 다시 달리면 순위는 큰 할 일을 따르므로 버린다(앱의 restoreTodo와 같다).
+          priority: parentId ? null : (row.priority ?? null),
           createdAt: new Date(row.createdAt),
         };
       }),
@@ -121,6 +125,16 @@ async function restoreTodos(ctx: McpContext, rows: Rows<"todos-deleted">): Promi
   }, BULK_TRANSACTION);
   refresh();
   return ok({ restoredTodos: made.count, skipped });
+}
+
+/** set_todo_priorities 전의 순위로 돌려놓는다. 그새 지운 할 일은 건너뛴다. */
+async function revertPriorities(ctx: McpContext, rows: Rows<"todo-priorities">): Promise<ToolResult> {
+  const results = await prisma.$transaction(
+    rows.map((row) => prisma.todo.updateMany({ where: { id: row.id, userId: ctx.userId }, data: { priority: row.priority } })),
+  );
+  revalidatePath("/priority");
+  refresh();
+  return ok({ restoredPriorities: results.reduce((sum, result) => sum + result.count, 0) });
 }
 
 async function revertTodos(ctx: McpContext, rows: Rows<"todos-updated">): Promise<ToolResult> {

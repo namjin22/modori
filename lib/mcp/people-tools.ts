@@ -40,6 +40,7 @@ export async function getProfile(ctx: McpContext): Promise<ToolResult> {
       notifyFriendDone: true,
       hideFromRecommend: true,
       eventDigestMinute: true,
+      priorityMode: true,
       _count: {
         select: {
           following: { where: { following: { nickname: { not: null } } } },
@@ -58,6 +59,8 @@ export async function getProfile(ctx: McpContext): Promise<ToolResult> {
     hideFromRecommend: user.hideFromRecommend,
     eventDigestMinute: user.eventDigestMinute,
     eventDigestTime: user.eventDigestMinute === null ? null : formatTime(user.eventDigestMinute),
+    // 우선순위로 보기(2026-12-07): 켜면 앱의 오늘 화면에 순위대로 지금 할 일 하나만 보인다.
+    priorityMode: user.priorityMode,
     following: user._count.following,
     followers: user._count.followers,
   });
@@ -97,7 +100,7 @@ export async function updateProfile(ctx: McpContext, input: { nickname?: string;
   return ok({ previous: before, now: { nickname: data.nickname ?? before.nickname, bio: "bio" in data ? data.bio : before.bio, avatarCharacter: data.avatarCharacter ?? before.avatarCharacter } });
 }
 
-type SettingsInput = { timezone?: string; notifyFriendDone?: boolean; hideFromRecommend?: boolean; eventDigestMinute?: number | null };
+type SettingsInput = { timezone?: string; notifyFriendDone?: boolean; hideFromRecommend?: boolean; eventDigestMinute?: number | null; priorityMode?: boolean };
 
 export async function updateSettings(ctx: McpContext, input: SettingsInput): Promise<ToolResult> {
   const limited = writeLimited(ctx);
@@ -108,7 +111,7 @@ export async function updateSettings(ctx: McpContext, input: SettingsInput): Pro
 
   const before = await prisma.user.findUniqueOrThrow({
     where: { id: ctx.userId },
-    select: { timezone: true, notifyFriendDone: true, hideFromRecommend: true, eventDigestMinute: true },
+    select: { timezone: true, notifyFriendDone: true, hideFromRecommend: true, eventDigestMinute: true, priorityMode: true },
   });
   const timezone = input.timezone ?? before.timezone;
   await prisma.user.update({
@@ -117,6 +120,7 @@ export async function updateSettings(ctx: McpContext, input: SettingsInput): Pro
       ...(input.timezone !== undefined && { timezone: input.timezone }),
       ...(input.notifyFriendDone !== undefined && { notifyFriendDone: input.notifyFriendDone }),
       ...(input.hideFromRecommend !== undefined && { hideFromRecommend: input.hideFromRecommend }),
+      ...(input.priorityMode !== undefined && { priorityMode: input.priorityMode }),
       // 오늘의 그 시각이 이미 지났으면 오늘 몫은 보낸 것으로 쳐서, 고르자마자 알림이 울리지 않게 한다(서버 액션 setEventDigest와 같다).
       ...(input.eventDigestMinute !== undefined && {
         eventDigestMinute: input.eventDigestMinute,
@@ -132,6 +136,7 @@ export async function updateSettings(ctx: McpContext, input: SettingsInput): Pro
       notifyFriendDone: input.notifyFriendDone ?? before.notifyFriendDone,
       hideFromRecommend: input.hideFromRecommend ?? before.hideFromRecommend,
       eventDigestMinute: input.eventDigestMinute === undefined ? before.eventDigestMinute : input.eventDigestMinute,
+      priorityMode: input.priorityMode ?? before.priorityMode,
     },
   });
 }

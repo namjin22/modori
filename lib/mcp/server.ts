@@ -9,6 +9,7 @@ import {
   listEventsInput,
   listTodosInput,
   moveTodosInput,
+  setTodoPrioritiesInput,
   undoBatchInput,
 } from "@/lib/mcp/inputs";
 import {
@@ -46,7 +47,7 @@ import {
   updateSettings,
 } from "@/lib/mcp/people-tools";
 import type { McpContext } from "@/lib/mcp/shared";
-import { completeTodos, createEvents, createTodos, getOverview, listEvents, listTodos, moveTodos, undoBatch } from "@/lib/mcp/tools";
+import { completeTodos, createEvents, createTodos, getOverview, listEvents, listTodos, moveTodos, setTodoPriorities, undoBatch } from "@/lib/mcp/tools";
 
 const READ_ONLY: ToolAnnotations = { readOnlyHint: true, openWorldHint: false };
 // 만들기는 있던 것을 지우거나 덮지 않는다.
@@ -86,7 +87,13 @@ export function createMcpServer(ctx: McpContext): McpServer {
   );
   server.registerTool(
     "list_todos",
-    { title: "List todos", description: "List the user's todos between two dates, in display order. A sub-todo has a parentId (the todo it sits under).", inputSchema: listTodosInput, annotations: READ_ONLY },
+    {
+      title: "List todos",
+      description:
+        "List the user's todos between two dates, in display order. A sub-todo has a parentId (the todo it sits under). A todo the user ranked has priority (1 = do first; see set_todo_priorities).",
+      inputSchema: listTodosInput,
+      annotations: READ_ONLY,
+    },
     (input) => listTodos(ctx, input),
   );
   server.registerTool(
@@ -106,7 +113,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
   );
   server.registerTool(
     "get_profile",
-    { title: "Get profile", description: "The user's nickname, bio, language, time zone, notification settings and follower counts.", annotations: READ_ONLY },
+    { title: "Get profile", description: "The user's nickname, bio, language, time zone, notification settings, whether 'show by priority' is on (priorityMode) and follower counts.", annotations: READ_ONLY },
     () => getProfile(ctx),
   );
   server.registerTool(
@@ -167,6 +174,17 @@ export function createMcpServer(ctx: McpContext): McpServer {
     "move_todos",
     { title: "Move todos", description: "Move todos to another date.", inputSchema: moveTodosInput, annotations: CHANGES },
     (input) => moveTodos(ctx, input),
+  );
+  server.registerTool(
+    "set_todo_priorities",
+    {
+      title: "Set today's todo order",
+      description:
+        "Rank today's todos: pass the full order (first = priority 1). Today's todos left out lose their rank; an empty list clears all ranks. Only today's todos, and not sub-todos under another todo of the same day. When the user turned on 'show by priority' (get_profile.priorityMode), the app's today view shows only the first unfinished ranked todo, then unranked ones. Returns a batchId for undo_batch.",
+      inputSchema: setTodoPrioritiesInput,
+      annotations: CHANGES,
+    },
+    (input) => setTodoPriorities(ctx, input),
   );
   server.registerTool(
     "add_todo_memos",
@@ -298,7 +316,8 @@ export function createMcpServer(ctx: McpContext): McpServer {
     "update_settings",
     {
       title: "Edit settings",
-      description: "Change the time zone, the friend-finished notification, whether the user shows in recommendations, or the morning events notification time. Returns the previous values.",
+      description:
+        "Change the time zone, the friend-finished notification, whether the user shows in recommendations, the morning events notification time, or 'show by priority' (priorityMode: the today view shows only the next ranked todo). Returns the previous values.",
       inputSchema: updateSettingsInput,
       annotations: CHANGES,
     },

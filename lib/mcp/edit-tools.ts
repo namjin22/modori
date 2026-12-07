@@ -140,6 +140,7 @@ const todoRow = (row: {
   memo: string | null;
   memoPublic: boolean;
   parentId: string | null;
+  priority: number | null;
   createdAt: Date;
 }): TodoSnapshotRow => ({
   id: row.id,
@@ -154,6 +155,7 @@ const todoRow = (row: {
   memo: row.memo,
   memoPublic: row.memoPublic,
   parentId: row.parentId,
+  priority: row.priority,
   createdAt: row.createdAt.toISOString(),
 });
 

@@ -164,6 +164,7 @@ export const updateSettingsInput = {
     .nullable()
     .optional()
     .describe("Morning push about today's events, as minutes after midnight in the user's time zone, in steps of 5 (360 = 06:00). null turns it off."),
+  priorityMode: z.boolean().optional().describe("'Show by priority': the app's today view shows only the next todo in the order set with set_todo_priorities"),
 };
 
 export const searchUsersInput = {

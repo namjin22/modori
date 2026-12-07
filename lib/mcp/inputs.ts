@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { LIMITS } from "@/lib/limits";
+
 /**
  * MCP 도구의 입력 모양과 한 번에 처리하는 개수. 도구 설명과 오류 문장은 AI가 읽으므로 영어로 적는다(화면 글이 아니다).
  * 한 번에 많이 만들 수 있어야 "한 번에 다 해 줘"가 되지만, AI의 실수나 조작된 글(프롬프트 주입)이 수백 개를 만들지 못하게 상한을 둔다.
@@ -116,6 +118,14 @@ export const createEventsInput = {
     )
     .min(1)
     .max(MCP_LIMITS.eventsPerCall),
+};
+
+/** 오늘의 할 일 순서(우선순위, 2026-12-07). 통째로 받아 저장한다. 빈 목록이면 순위를 모두 비운다. */
+export const setTodoPrioritiesInput = {
+  ids: z
+    .array(id)
+    .max(LIMITS.todosPerDay)
+    .describe("Today's todo ids in the order the user should do them (first = priority 1). Today's todos left out lose their rank. An empty list clears every rank."),
 };
 
 export const undoBatchInput = {
