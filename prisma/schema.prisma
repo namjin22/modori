@@ -52,6 +52,8 @@ model User {
   tutorialSeenAt    DateTime?
   // AI 도우미(앱 안 대화형 일정 도우미, 2026-11-17)를 쓰기 전에 "내 말과 이번 달 할 일·일정이 AI 서비스(2026-11-17에는 Google Gemini, 11-19부터 Cloudflare Workers AI)로 전송된다"는 안내에 동의한 시각. 비어 있으면 도우미를 열 수 없다.
   aiChatConsentAt   DateTime?
+  // 켜면 피드의 오늘 할 일에 순위(Todo.priority)대로 지금 할 차례인 일 하나만 보인다(2026-12-07, /priority).
+  priorityMode      Boolean   @default(false)
   createdAt         DateTime  @default(now())
 
   accounts             Account[]
@@ -194,6 +196,8 @@ model Todo {
   memo       String? // 기본은 본인만 본다. memoPublic을 켜면 친구 화면에 보인다(2026-10-17)
   // 메모를 팔로워에게 보일지. 할 일 자체는 카테고리 공개 여부를 따르고, 메모는 이 스위치를 따로 따른다.
   memoPublic Boolean   @default(true)
+  // 우선순위 화면(/priority)에서 매긴 오늘의 순위(1부터). 비어 있으면 안 정함. 나만 본다. 다른 날로 옮겨도 그대로 따라간다(2026-12-07).
+  priority   Int?
   createdAt  DateTime  @default(now())
 
   user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)

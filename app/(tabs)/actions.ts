@@ -208,6 +208,8 @@ type DeletedRow = {
   memoPublic?: boolean;
   // 세부 할 일이었으면 큰 할 일의 id(2026-11-20). 되살릴 때 그 할 일이 아직 있으면 다시 단다.
   parentId?: string | null;
+  // 우선순위 화면에서 매긴 순위(2026-12-07). 지우기를 되돌리면 순위도 돌아온다.
+  priority?: number | null;
   createdAt: string;
 };
 
@@ -227,6 +229,7 @@ function snapshotOf(todo: {
   memo: string | null;
   memoPublic: boolean;
   parentId: string | null;
+  priority: number | null;
   createdAt: Date;
 }): DeletedRow {
   return {
@@ -242,6 +245,7 @@ function snapshotOf(todo: {
     memo: todo.memo,
     memoPublic: todo.memoPublic,
     parentId: todo.parentId,
+    priority: todo.priority,
     createdAt: todo.createdAt.toISOString(),
   };
 }
@@ -355,6 +359,8 @@ export async function restoreTodo(snapshot: DeletedTodo): Promise<string | void>
           memo: readMemo(snapshot.memo) ?? null,
           memoPublic: snapshot.memoPublic === true,
           ...(parent && { parentId: parent.id }),
+          // 세부 할 일로 다시 달리면 순위는 큰 할 일을 따르므로 버린다.
+          priority: !parent && Number.isInteger(snapshot.priority) && Number(snapshot.priority) > 0 ? snapshot.priority : null,
           createdAt: readInstant(snapshot.createdAt, new Date()),
         },
       }),

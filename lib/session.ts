@@ -41,6 +41,8 @@ export const getCurrentUser = cache(async () => {
       locale: true,
       // 사용법 카드를 끝내거나 건너뛴 시각. 비어 있으면 홈이 처음 한 번 /welcome으로 보낸다.
       tutorialSeenAt: true,
+      // 켜면 피드의 오늘 할 일에 지금 할 차례인 일 하나만 보인다(우선순위, 2026-12-07).
+      priorityMode: true,
     },
   });
 });
