@@ -36,7 +36,7 @@ Next.js 16과 Tailwind v4는 최신 버전이라 학습된 예제 대부분이 �
 Tailwind v3) 기준이다.
 
 - `tailwind.config.js`를 만들지 않는다. v4는 CSS의 `@theme`으로 설정한다.
-- Next.js API 시그니처가 확실하지 않으면 추측하지 말고 물어본다.
+- Next.js API 시그니처가 확실하지 않으면 추측하지 말고, 먼저 `node_modules/next/dist/docs/`의 해당 문서를 읽는다(설치된 버전의 문서다). 거기에도 없으면 물어본다.
 - Prisma는 6.x 안정 버전으로 고정한다. 7.x나 8.x RC로 올리지 않는다.
 
 ## 절대 규칙

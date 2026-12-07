@@ -21,8 +21,9 @@ import {
   type McpContext,
   type ToolResult,
 } from "@/lib/mcp/shared";
-import { snapshotSchema } from "@/lib/mcp/snapshot";
+import { snapshotSchema, type Snapshot } from "@/lib/mcp/snapshot";
 import { restoreSnapshot } from "@/lib/mcp/undo";
+import { writePriorityOrder } from "@/lib/priority-order";
 import { prisma } from "@/lib/prisma";
 import { canHaveSubTodos, settleSubTodos } from "@/lib/sub-todos";
 
@@ -86,7 +87,7 @@ export async function listTodos(ctx: McpContext, input: { from: string; to?: str
     where: { userId: ctx.userId, date: { gte: from, lte: to } },
     orderBy: [{ date: "asc" }, { order: "asc" }],
     take: MCP_LIMITS.listRows + 1,
-    select: { id: true, date: true, content: true, done: true, memo: true, parentId: true, category: { select: { id: true, name: true } } },
+    select: { id: true, date: true, content: true, done: true, memo: true, parentId: true, priority: true, category: { select: { id: true, name: true } } },
   });
   const truncated = rows.length > MCP_LIMITS.listRows;
   return ok({
@@ -102,6 +103,8 @@ export async function listTodos(ctx: McpContext, input: { from: string; to?: str
       category: todo.category ? { id: todo.category.id, name: todo.category.name } : null,
       // 세부 할 일이면 그 밑에 달린 큰 할 일의 id(2026-11-20).
       ...(todo.parentId ? { parentId: todo.parentId } : {}),
+      // 우선순위 화면에서 매긴 그날의 순위(1 = 먼저, 2026-12-07). 안 정했으면 없다.
+      ...(todo.priority !== null ? { priority: todo.priority } : {}),
       ...(input.includeMemo && todo.memo ? { memo: todo.memo } : {}),
     })),
   });
@@ -249,6 +252,36 @@ export async function completeTodos(ctx: McpContext, input: { ids: string[]; don
   revalidatePath("/");
 
   return ok({ changed: toChange.length, alreadyInThatState: owned.length - toChange.length, notFound: ids.filter((id) => !ownedIds.has(id)) });
+}
+
+/**
+ * 오늘의 할 일 순서(우선순위, 2026-12-07). 앱의 우선순위 화면과 같은 저장(lib/priority-order.ts): 목록의 차례가 순위이고, 빠진 오늘 할 일은 순위를 잃는다.
+ * 바꾸기 전 순위를 묶음에 남겨 undo_batch가 돌려놓는다.
+ */
+export async function setTodoPriorities(ctx: McpContext, input: { ids: string[] }): Promise<ToolResult> {
+  const limited = writeLimited(ctx);
+  if (limited) return limited;
+
+  const today = dayText(todayIn(ctx.timezone));
+  const result = await writePriorityOrder(ctx.userId, ctx.timezone, input.ids);
+  if (!result.ok) {
+    return result.reason === "duplicate"
+      ? fail("Each todo id may appear only once.", { ids: result.ids })
+      : fail(`Only today's todos (${today}) can be ranked, and not sub-todos that sit under another todo of the same day. Rank the parent todo instead.`, { ids: result.ids });
+  }
+
+  const batch = await prisma.mcpBatch.create({ data: { userId: ctx.userId, snapshot: { kind: "todo-priorities", rows: result.before } satisfies Snapshot }, select: { id: true } });
+  await pruneBatches(ctx.userId);
+  revalidatePath("/");
+  revalidatePath("/priority");
+
+  return ok({
+    batchId: batch.id,
+    date: today,
+    ranked: input.ids.length,
+    clearedRanks: result.cleared,
+    undo: `Call undo_batch with this batchId within ${MCP_LIMITS.undoHours} hours to put the previous order back.`,
+  });
 }
 
 export async function moveTodos(ctx: McpContext, input: { ids: string[]; date: string }): Promise<ToolResult> {

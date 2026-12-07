@@ -91,6 +91,15 @@ export async function seed(): Promise<Seeded> {
       { userId: me.id, todoId: theirs.id, todoUserId: friend.id, emoji: "dori:love" },
     ],
   });
+  // 일기(2026-11-17): 내 일기 몇 편(오늘 것은 친구 공개)과 친구가 공개한 일기 한 편.
+  await prisma.diaryEntry.createMany({
+    data: [
+      { userId: me.id, date: today, content: "수행평가 발표를 무사히 끝냈다. 떨렸지만 생각보다 잘 해서 기분이 좋다.\n저녁에는 줄넘기 500개도 채웠다 💪", mood: "sun", isPublic: true },
+      { userId: me.id, date: addDays(today, -1), content: "시험 범위가 너무 많아서 조금 막막하다. 내일부터 하루에 한 단원씩 해 보자.", mood: "cloud", isPublic: false },
+      { userId: me.id, date: addDays(today, -3), content: "친구랑 분식집에 갔다 🍜", mood: "partly", isPublic: false },
+      { userId: friend.id, date: today, content: "알고리즘 문제 두 개를 풀었다. 하나는 한참 막혔는데 반례를 찾고 나니 풀렸다.", mood: "moon", isPublic: true },
+    ],
+  });
   // 알림 뱃지가 보이게 반응보다 앞선 시각으로 둔다.
   await prisma.user.update({ where: { id: me.id }, data: { lastSeenAt: addDays(today, -1) } });
 

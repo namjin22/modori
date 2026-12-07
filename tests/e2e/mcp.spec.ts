@@ -120,6 +120,7 @@ test("쓰기 토큰: 한 번에 만들고, 읽고, 끝내고, 옮기고, 되돌�
     "list_todos",
     "move_todos",
     "search_users",
+    "set_todo_priorities",
     "undo_batch",
   ]);
 

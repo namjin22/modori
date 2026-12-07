@@ -24,8 +24,13 @@ const todoRow = z.object({
   memoPublic: z.boolean(),
   // 세부 할 일이었으면 큰 할 일의 id(2026-11-20). 그 전에 만든 기록에는 없다.
   parentId: id.nullable().optional(),
+  // 우선순위 화면의 순위(2026-12-07). 그 전에 만든 기록에는 없다.
+  priority: z.number().int().positive().nullable().optional(),
   createdAt: instant,
 });
+
+/** set_todo_priorities가 바꾸기 전의 순위(2026-12-07). 오늘의 할 일 전부의 값이다(순위 없음은 null). */
+const priorityBefore = z.object({ id, priority: z.number().int().positive().nullable() });
 
 /** update_todos가 바꾸기 전의 칸들. */
 const todoBefore = z.object({
@@ -113,6 +118,7 @@ const categoryRow = z.object({
 export const snapshotSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("todos-deleted"), rows: z.array(todoRow) }),
   z.object({ kind: z.literal("todos-updated"), rows: z.array(todoBefore) }),
+  z.object({ kind: z.literal("todo-priorities"), rows: z.array(priorityBefore) }),
   z.object({ kind: z.literal("events-deleted"), rows: z.array(eventRow) }),
   z.object({ kind: z.literal("events-updated"), rows: z.array(eventRow) }),
   z.object({ kind: z.literal("category-deleted"), category: categoryRow }),
