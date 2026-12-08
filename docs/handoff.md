@@ -2316,3 +2316,10 @@ VM에 시험 DB(사용자 1000, 할 일 108만, 반응 24만, 280MB)를 만들�
 - **릴리스 스크린샷** `docs/screenshots/2026-12-07/` 75장(새 37·38, 촬영 `tests/screenshots/priority.spec.ts`).
 - **운영자 미커밋 변경을 커밋했다(운영자 요청 "남은 부분 다 commit push")**: `capture.spec.ts`·`seed.ts`(21~24번 일기·AI 도우미 촬영), `.claude/settings.json`·`.mcp.json`·`.codex/config.toml`·`CLAUDE.md` 한 줄(11-05 기록의 개발 도구 설정). `.claude/settings.local.json`(개인 허용 목록)과 `.vscode/`(편집기 개인 설정)는 올리지 않고 `.gitignore`에 넣었다.
 - **검증**: tsc, lint(기존 경고 1개), 단위 678개 × 시간대 3개(대문자 `C:` 경로에서 메인 폴더 그대로 통과), E2E는 우선순위·AI 연결·지우기 되돌리기 관련 57개 로컬 통과. 전체 E2E는 CI(8분할)에 맡긴다.
+
+## 2026-12-08 — 운영 서버를 프로젝트 오너 VM으로 옮김
+
+- **운영은 새 VM**: `ssh -i ~/.ssh/id_ed25519_gsmsv -p 27151 ubuntu@ssh.gsmsv.site`(2 vCPU / 8GB / 30GB, 만료 없음). 기록 `docs/gsmsv-migration.md`, 순서 `deploy/README.md` "VM을 새로 옮길 때", 결정 `docs/decisions.md`(PR #334).
+- **이 PC의 `ssh gsmsv-modori`는 아직 옛 VM(포트 24141)을 가리킨다.** 운영자가 `~/.ssh/config`의 포트를 27151로 바꾸기 전에는 이 별칭으로 운영을 보면 안 된다(옛 VM은 앱·cloudflared·백업 타이머가 꺼진 채 DB만 남아 있다).
+- 옛 VM 지우기와 새 VM의 `backups/move-20261208.dump` 지우기는 운영자가 확인 뒤 한다. 옛 VM의 cloudflared를 다시 켜면 안 된다(같은 터널이라 요청이 두 DB로 갈라진다).
+- 확인: 공개 `/api/health` 200, `/api/health/backup` `"of":"restore"`, 병합 뒤 배포(`deploy-gsmsv` 47999546753)가 새 VM에서 "배포 완료". 재부팅 시험·실제 알림 발송·OAuth 로그인은 Claude가 확인하지 못했다.
