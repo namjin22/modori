@@ -1,7 +1,7 @@
 name: deploy-gsmsv
 
 # main에 합친 커밋의 verify가 통과하면 그 커밋을 GSMSV VM에 배포한다(이슈 #112). 검증이 실패·취소되면 배포하지 않는다.
-# VM은 메모리가 4GB라 이미지는 여기서 만들고 SSH로 보낸다. 배포 키는 VM에서 deploy.sh만 실행하도록 묶여 있다(deploy/README.md).
+# 빌드(2~3GB)가 운영 중인 앱·DB와 VM 메모리를 다투지 않게 이미지는 여기서 만들고 SSH로 보낸다. 배포 키는 VM에서 deploy.sh만 실행하도록 묶여 있다(deploy/README.md).
 on:
   workflow_run:
     workflows: [verify]
@@ -57,4 +57,4 @@ jobs:
           chmod 600 ~/.ssh/deploy
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           docker save modori:latest | gzip -1 | \
-            ssh -i ~/.ssh/deploy -p 24141 ubuntu@ssh.gsmsv.site
+            ssh -i ~/.ssh/deploy -p 27151 ubuntu@ssh.gsmsv.site

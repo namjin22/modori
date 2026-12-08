@@ -22,7 +22,7 @@
 
 `main`에 합치면 먼저 `verify`(타입·lint·단위·E2E)가 돈다. **그 커밋의 `verify`가 성공해야**
 `.github/workflows/deploy.yml`이 같은 커밋으로 이미지를 만들고 `docker save | ssh`로 VM에 보낸다
-(2026-09-29부터, 이슈 #112). 검증이 실패하거나 취소되면 배포하지 않는다. VM은 메모리가 4GB라 빌드를 VM에서 하지 않는다.
+(2026-09-29부터, 이슈 #112). 검증이 실패하거나 취소되면 배포하지 않는다. 빌드(2~3GB)는 VM에서 하지 않는다. 운영 중인 앱·DB와 메모리를 다투지 않게 한다.
 
 - 검증이 일시적으로 깨졌으면(테스트 DB 지연 등) Actions에서 그 `verify` 실행을 다시 돌린다. 통과하면 그때 배포된다.
 - 급한 배포: Actions → `deploy-gsmsv` → "Run workflow"(`main`). 검증 없이 `main`의 최신 커밋을 올리므로
@@ -94,6 +94,25 @@ VM이 통째로 사라졌으면: 새 VM에 이 폴더를 다시 만들고, 백�
   `/etc/docker/daemon.json`에 `{ "mtu": 1400 }`, compose 기본 네트워크에도 같은 값을 넣었다.
   VM을 새로 만들면 daemon.json부터 넣는다.
 - **`cloudflared tunnel login`은 링크를 연 뒤 약 8분 안에 승인해야 한다.** 늦으면 인증서를 못 받는다.
+- **VM의 `deploy.sh`·`set-secrets.sh`는 저장소보다 옛 판이었다** (2026-12-08 이전 때 발견): 배포는 이미지만 보내고 이 파일들은 올리지 않는다.
+  옛 VM의 `deploy.sh`는 9월 판이라 새 버전이 떴는지 `/login`만 봤다(저장소 판은 DB까지 보는 `/api/health`). 저장소의 `deploy/` 파일을 고치면 VM에도 손으로 넣는다.
+
+## VM을 새로 옮길 때 (2026-12-08에 한 순서)
+
+운영 주소·터널·데이터는 그대로 두고 VM만 바꾼다. 서비스가 멈추는 것은 5단계뿐이다(이번에는 약 33초).
+
+1. 새 VM: 시간대, 스왑, `daemon.json`, 자동 재부팅 설정, `docker.io`·`docker-compose-v2`, cloudflared(옛 VM과 같은 판의 공식 `.deb`).
+   **`/etc/cloudflared` 폴더는 패키지가 만들지 않는다.** 먼저 만든다.
+2. 새 VM `/opt/modori`에 저장소의 `deploy/` 파일, systemd에 `modori-backup.*`·`cloudflared.service`(옛 VM에서 복사). 배포 키 한 줄(`command=` 묶인 것)을 `authorized_keys`에.
+   **백업 타이머는 아직 켜지 않는다.** `backup.sh`는 VM DB로 백업용 Neon을 덮어쓰므로 빈 DB로 돌면 백업이 지워진다.
+3. 리허설: **푸시 열쇠가 없는 임시 `.env`**(`POSTGRES_PASSWORD`·`AUTH_SECRET`·`AUTH_TRUST_HOST`만)로 운영 DB 사본을 복원하고 운영 이미지를 `deploy.sh`로 띄워 본다.
+   앱은 켜지면 1분마다 알림을 보내므로(`lib/push-loop.ts`) 진짜 `.env`로 띄우면 사용자에게 알림이 두 번 간다. 끝나면 `docker compose down -v`로 리허설 DB를 지운다(DB 비밀번호가 볼륨을 처음 만들 때 정해지므로 진짜 `.env`로 새로 만들어야 한다).
+4. 사람이 옛 VM의 `.env`와 `/etc/cloudflared`를 새 VM으로 곧바로 복사한다(`ssh 옛 'cat …' | ssh 새 'cat > …'`, 값이 화면에 나오지 않는다).
+5. 옛 앱 `docker compose stop app` → 덤프 → 새 VM에 `pg_restore --clean --if-exists` → 양쪽 행 수 비교 → 새 앱 `up -d app`, `/api/health` →
+   **옛 VM cloudflared를 먼저 끄고(`disable --now`)** 새 VM에서 켠다. 두 VM에서 같은 터널이 동시에 돌면 Cloudflare가 요청을 나눠 보내 데이터가 두 DB로 갈라진다.
+6. 옛 VM 백업 타이머 끄기 → 새 VM 타이머 켜고 `backup.sh` 한 번, `/api/health/backup`의 `"of":"restore"`.
+7. GitHub secret `GSMSV_KNOWN_HOSTS`(새 VM 안에서 읽은 지문과 `ssh-keyscan` 결과를 대조), `deploy.yml`의 SSH 포트.
+8. 옛 VM은 앱·터널·백업 타이머만 끈 채 며칠 남겨 두고(되돌아갈 곳), 문제가 없으면 지운다.
 
 ## 배포 되돌리기 시험
 
@@ -120,8 +139,8 @@ cd $T && docker compose down -v; docker rmi modoritest:latest modoritest:previou
 
 | 설정 | 위치 | 이유 |
 |---|---|---|
-| Docker MTU 1400, 로그 10MB×3 | `/etc/docker/daemon.json` | MTU는 "겪은 문제", 로그는 디스크(20GB) 보호 |
-| 스왑 2GB | `/swapfile` | 메모리 4GB |
+| Docker MTU 1400, 로그 10MB×3 | `/etc/docker/daemon.json` | MTU는 "겪은 문제", 로그는 디스크(30GB) 보호 |
+| 스왑 2GB | `/swapfile` | 메모리가 갑자기 몰려도 앱·DB가 죽지 않게(옛 VM 4GB 때부터, 지금 8GB) |
 | 보안 업데이트 후 필요하면 05:00 자동 재부팅 | `/etc/apt/apt.conf.d/52modori-auto-reboot` | 커널·libc 업데이트는 재부팅해야 적용된다 |
 | cloudflared 설정 | `/etc/cloudflared/config.yml` | 터널 `modori`, http2 |
 | 백업 타이머 | `/etc/systemd/system/modori-backup.*` | 매일 04:00 |
