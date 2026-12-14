@@ -1711,6 +1711,8 @@ Prisma 스키마로 표현할 수 없는 식 인덱스라 `schema.prisma`에는 
 
 **후속 (2026-10-04)**: 수정판(`deepmerge-ts` 8.0.x)이 있어서 `package.json`의 `overrides`로 8.0.2를 넣었다. `npm audit --omit=dev`가 0건이 되었고 `prisma validate`·`generate`와 전체 `verify`(단위 168×3, E2E 177)가 통과했다. 위의 "받아들인다"는 판단은 이 덮어쓰기로 대체됐다. 배포의 마이그레이션 이미지(`Dockerfile`의 migrator)는 prisma를 따로 설치해 이 덮어쓰기를 받지 않지만, 배포 때 한 번 도는 도구이고 외부 입력이 닿지 않는다. prisma가 `deepmerge-ts` 8을 기본으로 쓰게 되면 `overrides`를 지운다.
 
+**후속 (2026-12-15, 운영자 요청 "점검에서 찾은 것 전부 최선의 방법으로")**: `npm audit --omit=dev`가 critical 1·high 3을 다시 냈다. critical은 `@modelcontextprotocol/sdk`가 끌어오는 `cross-spawn` 7.0.6(Windows에서 배치 파일을 띄울 때 명령 주입, GHSA-ghv9-86vm-4v8m 외 2건). SDK가 `^7.0.5`로 받으므로 `package.json`은 그대로 두고 잠금 파일만 7.1.2로 올렸다(`npm update cross-spawn`). high 3은 `prisma` → `@prisma/config` → `effect` 3.21.0(정확한 버전으로 묶여 있다)의 ReDoS(GHSA-7589-6fvf-x4pw). 선택지는 (1) `npm audit fix --force`가 말하는 prisma 6.12.0으로 내리기(6.x 안에서도 뒤로 가는 것이라 안 한다), (2) 받아들이기, (3) `deepmerge-ts`처럼 `overrides`로 `effect` 3.22.6(같은 3.x, 수정판)을 넣기. (3)을 골랐다. `npm audit --omit=dev` 0건, `prisma validate`·`generate`·`migrate diff`, 타입 검사, 단위 685×3 통과. 대가: prisma가 기대한 것과 다른 `effect`를 쓰므로 prisma를 올릴 때 `overrides`의 두 줄이 아직 필요한지 다시 본다. 위 migrator 이미지는 여전히 덮어쓰기를 받지 않는다(배포 때 한 번 도는 도구). 개발 의존성의 moderate 7건(`@typescript-eslint`의 `minimatch` 등)은 운영 이미지에 들지 않아 이번에 고치지 않았다.
+
 ### 정식 공개 전에 가입 경로·반응 종류를 지표에 더한다 (2026-10-04, 사용자 요청: 포트폴리오에 넣을 데이터)
 
 **상황**
