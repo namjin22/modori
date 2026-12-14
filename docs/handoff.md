@@ -2328,3 +2328,10 @@ VM에 시험 DB(사용자 1000, 할 일 108만, 반응 24만, 280MB)를 만들�
 
 - 새 VM 첫 자동 백업(12-09 04:00) 성공 확인 뒤 운영자가 옛 VM을 지웠다. 이 PC의 `ssh gsmsv-modori`는 이제 새 VM(포트 27151)을 가리킨다(운영자가 바꿈, 내부 IP 10.0.0.232로 확인). 옮길 때의 덤프도 지웠다.
 - 남은 것: 새 VM의 보이는 메모리가 3.9GiB까지 줄었다(설정 8GB). 메모리 벌룬(`virtio_balloon`)이라 오르내린다(12-09 08:52에 5.9GiB). `.env`는 운영자가 VM 밖에 따로 보관했다. 계속 줄면 `free -h`로 보고 운영자에게 알린다.
+
+## 2026-12-14 — 할 일 보관함(브랜치 `feat/todo-stash`)
+
+- **커밋됨(`e48435c`)**: 새 표 `StashedTodo`(마이그레이션 `20261214090000_todo_stash`, 표만 더함), 규칙 `lib/stash.ts`, 서버 액션 `app/(tabs)/stash-actions.ts`, 홈 아래 접힌 칸 `components/stash-section.tsx`, 할 일 창의 "보관함에 넣기"(`components/todo-row.tsx`), 다시 꺼낼 날 꺼내기(`lib/push-loop.ts` 1분 반복 + 홈을 열 때). 방침 시행일 2026-12-14, 개인정보 목록, decisions "할 일 보관함", feedback. 시험 `tests/unit/stash.test.ts`(7), `tests/e2e/stash.spec.ts`(5).
+- **두 번째 커밋(운영자가 시험 목록 수정을 승인)**: AI 연결 도구 `list_stash`·`stash_todos`·`add_to_stash`·`take_out_stash`·`update_stash`(`lib/mcp/stash-tools.ts`, `inputs.ts`·`inputs-full.ts`·`server.ts`), `docs/mcp.md`, 새 시험 `tests/e2e/mcp-stash.spec.ts`. 도구 이름 목록을 그대로 비교하는 기존 시험 `tests/e2e/mcp.spec.ts`(94·119행 근처)·`mcp-full.spec.ts`(14·15행)에 새 이름만 더했다(운영자 승인).
+- **검증**: tsc 통과, lint 통과(기존 경고 1개 `captions`), 단위 시험 × 시간대 3개 통과. **E2E는 이 PC에서 못 돌렸다**: `.env`의 DB(Neon)에 `P1001: Can't reach database server`, Playwright 브라우저 미설치(`Executable doesn't exist ... chromium_headless_shell-1243`). CI 결과를 봐야 한다.
+- **운영 반영 때**: 마이그레이션이 운영 DB에 적용돼야 홈이 열린다(`listStash`가 새 표를 읽는다). 배포 순서는 기존과 같다.

@@ -18,6 +18,7 @@ import { DayNavLink, isModifiedClick, useMonthDay } from "@/components/month-day
 import { BulkMove } from "@/components/move-undone-button";
 import { PriorityFocus } from "@/components/priority-focus";
 import { ScheduledRoutineRow } from "@/components/scheduled-routine-row";
+import { StashSection } from "@/components/stash-section";
 import { SwapIn } from "@/components/swap-in";
 import { TodoBoard } from "@/components/todo-board";
 import { TodoProgress } from "@/components/todo-progress";
@@ -32,6 +33,7 @@ import { dayHeading } from "@/lib/i18n/format";
 import { todos as todoMessages } from "@/lib/i18n/messages/todos";
 import { groupByCategory } from "@/lib/group-by-category";
 import { priorityQueue } from "@/lib/priority";
+import type { StashItem } from "@/lib/stash";
 import type { ScheduledRoutine } from "@/lib/routine-todos";
 import type { TourMode } from "@/lib/tutorial";
 
@@ -59,6 +61,8 @@ export type HomeData = {
   diaries: (HomeDiary & { date: string })[];
   // "우선순위로 보기"(2026-12-07). 켜져 있으면 오늘 화면의 할 일 자리에 지금 할 차례인 일 하나만 보인다.
   priorityMode: boolean;
+  // 할 일 보관함(2026-12-14). 날짜가 없어 고른 날과 상관없이 같다.
+  stash: StashItem[];
 };
 
 function formatHeading(locale: Locale, key: string): string {
@@ -361,6 +365,9 @@ export function HomeView({ data }: { data: HomeData }) {
 
             {/* 안 끝낸 일을 한꺼번에 옮기는 곳은 가장 밑의 할 일 아래에 접어 둔다. 눌러야 옮기는 버튼이 나온다. */}
             <BulkMove date={selected} today={data.today} count={undoneCount} />
+
+            {/* 날짜를 못 정한 할 일(2026-12-14 요청). 가장 밑에 접어 두되 개수가 보여 잊지 않게 한다. */}
+            <StashSection items={data.stash} categories={data.categories} today={data.today} />
           </SwapIn>
         </div>
       </div>

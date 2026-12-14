@@ -131,3 +131,35 @@ export const setTodoPrioritiesInput = {
 export const undoBatchInput = {
   batchId: id.describe("batchId returned by create_todos or create_events"),
 };
+
+/** 할 일 보관함(2026-12-14): 날짜 없는 할 일. 읽기는 모든 토큰, 넣기·바로 적기·꺼내기는 쓰기 토큰부터. */
+export const listStashInput = {
+  includeMemo: z.boolean().optional().describe("Include each item's private memo. Default false."),
+};
+
+const returnOn = day.describe("Day it moves back to the user's todos by itself, YYYY-MM-DD. Must be after today. No notification is sent.");
+
+export const stashTodosInput = {
+  ids: z.array(id).min(1).max(MCP_LIMITS.todosPerCall).describe("Unfinished top-level todo ids to move into the stash (their unfinished sub-todos go along)"),
+  returnOn: returnOn.optional(),
+};
+
+export const addToStashInput = {
+  items: z
+    .array(
+      z.object({
+        content: z.string().trim().min(1).max(200).describe("What to do, up to 200 characters"),
+        category: z.string().trim().min(1).max(64).optional().describe("Category id or exact name from get_overview. Omit for no category."),
+        memo: z.string().trim().max(500).optional().describe("Private note, up to 500 characters"),
+        returnOn: returnOn.optional(),
+      }),
+    )
+    .min(1)
+    .max(MCP_LIMITS.todosPerCall)
+    .describe(`1 to ${MCP_LIMITS.todosPerCall} items to add to the stash without a date. The whole call fails if any item is invalid.`),
+};
+
+export const takeOutStashInput = {
+  ids: z.array(id).min(1).max(MCP_LIMITS.todosPerCall).describe("Stash item ids from list_stash"),
+  date: day.describe("Day to put them on, YYYY-MM-DD"),
+};

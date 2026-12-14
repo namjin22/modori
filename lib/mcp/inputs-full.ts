@@ -188,3 +188,22 @@ export const friendRangeInput = {
   from: dayInput.describe("First day, YYYY-MM-DD"),
   to: dayInput.optional().describe(`Last day. Defaults to 'from'. At most ${MCP_LIMITS.listDays} days after 'from'.`),
 };
+
+/** 보관함 줄 고치기(모든 권한). 다시 꺼낼 날만 정하는 것은 넣을 때(stash_todos·add_to_stash의 returnOn) 쓰기 토큰도 한다. */
+export const updateStashInput = {
+  updates: z
+    .array(
+      z
+        .object({
+          id: idInput,
+          content: z.string().trim().min(1).max(200).optional().describe("New text, up to 200 characters"),
+          category: todoCategory.nullable().optional().describe("Category id or exact name; null for no category. Sub-todos follow."),
+          memo: z.string().trim().max(500).nullable().optional().describe("New private note; null or empty removes it"),
+          returnOn: dayInput.nullable().optional().describe("Day it moves back to the user's todos by itself (after today); null clears it"),
+        })
+        .refine((update) => Object.keys(update).length > 1, { message: "Give at least one field to change." }),
+    )
+    .min(1)
+    .max(MCP_LIMITS.todosPerCall)
+    .describe(`1 to ${MCP_LIMITS.todosPerCall} stash items (top-level ones from list_stash) to edit.`),
+};
