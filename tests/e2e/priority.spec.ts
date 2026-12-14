@@ -55,9 +55,10 @@ test("누르는 차례대로 순위가 매겨지고, 켜면 피드에 지금 할
   // 세부 할 일은 큰 할 일을 따라가므로 순위 목록에 따로 나오지 않는다.
   await prisma.todo.create({ data: { userId: me.id, categoryId: category.id, parentId: rows[0].id, content: "단어 1~50", date: today, order: 3 } });
 
-  // 피드의 AI 도우미 옆 "우선순위"로 들어간다.
+  // 피드의 관리 메뉴 안 "우선순위"로 들어간다(2026-12-14 운영자 요청·승인: 홈 위쪽 줄에서 메뉴로 옮겼다).
   await page.reload();
-  await page.getByRole("link", { name: "우선순위", exact: true }).click();
+  await page.getByRole("button", { name: "관리 메뉴" }).click();
+  await page.getByRole("menuitem", { name: "우선순위" }).click();
   await expect(page.getByRole("heading", { name: "우선순위", level: 1 })).toBeVisible();
   await expect(page.getByText("아래에서 할 일을 누르면 누른 차례대로 순서가 매겨져요.")).toBeVisible();
   await expect(page.getByRole("button", { name: "단어 1~50 순서에 넣기" })).toHaveCount(0);

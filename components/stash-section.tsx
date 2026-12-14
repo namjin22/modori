@@ -27,34 +27,29 @@ import type { StashItem } from "@/lib/stash";
 type CategoryOption = { id: string; name: string; color: string };
 
 /**
- * 할 일 보관함(2026-12-14 요청): 날짜를 아직 못 정한 할 일을 담아 두는 곳. 홈의 할 일 아래에 접혀 있고, 날짜가 없어 어느 날을 보든 같다.
- * 접힌 줄에 개수가 보여 담아 둔 것을 잊지 않게 한다(관리 메뉴 안에 두면 열어 보지 않게 된다는 판단, docs/decisions.md).
- * 펼치면 바로 적는 칸과 목록이 나오고, 한 줄을 누르면 고치기·다시 꺼낼 날·꺼내기·지우기 창이 뜬다.
+ * 할 일 보관함(2026-12-14 요청): 날짜를 아직 못 정한 할 일을 담아 두는 곳. 날짜가 없어 어느 날을 보든 같다.
+ * 홈 위쪽 줄의 "보관함 N" 버튼(예전 우선순위 자리, 2026-12-14 요청)을 누르면 떠 있는 창으로 열린다. 처음에는 할 일 맨 아래에 접힌 칸이었다.
+ * 버튼에 개수가 보여 담아 둔 것을 잊지 않게 한다. 창 안에는 바로 적는 칸과 목록이 있고, 한 줄을 누르면 고치기·다시 꺼낼 날·꺼내기·지우기 창이 겹쳐 뜬다.
  */
-export function StashSection({ items, categories, today }: { items: StashItem[]; categories: CategoryOption[]; today: string }) {
+export function StashButton({ items, categories, today }: { items: StashItem[]; categories: CategoryOption[]; today: string }) {
   const t = useT(todoMessages);
   const [open, setOpen] = useState(false);
 
   return (
-    <section aria-label={t("stashTitle")} className="flex flex-col gap-2">
+    <>
       <button
         type="button"
-        aria-expanded={open}
+        aria-haspopup="dialog"
         aria-label={t("stashToggle", { count: items.length })}
-        onClick={() => setOpen(!open)}
-        className="flex h-11 items-center justify-between rounded-2xl bg-surface px-4 text-sm hover:bg-surface-hover"
+        onClick={() => setOpen(true)}
+        className="flex h-8 items-center gap-1.5 rounded-full bg-surface px-3 text-sm text-muted hover:text-foreground min-[360px]:px-3.5"
       >
-        <span className="font-medium">{t("stashTitle")}</span>
-        <span aria-hidden className="flex items-center gap-2 text-muted">
-          <span className="tabular-nums">{items.length}</span>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={`transition-transform ${open ? "rotate-180" : ""}`}>
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        </span>
+        {t("stashTitle")}
+        {items.length > 0 && <span className="tabular-nums font-semibold text-brand">{items.length}</span>}
       </button>
 
-      {open && (
-        <div className="flex animate-rise flex-col gap-2 rounded-2xl bg-surface p-3">
+      <Modal open={open} onClose={() => setOpen(false)} title={t("stashTitle")}>
+        <div className="flex flex-col gap-2">
           <StashAdder />
           {items.length === 0 ? (
             <p className="px-1 py-2 text-sm text-muted">{t("stashEmpty")}</p>
@@ -68,8 +63,8 @@ export function StashSection({ items, categories, today }: { items: StashItem[];
             </ul>
           )}
         </div>
-      )}
-    </section>
+      </Modal>
+    </>
   );
 }
 
