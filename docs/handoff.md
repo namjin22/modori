@@ -2359,5 +2359,10 @@ VM에 시험 DB(사용자 1000, 할 일 108만, 반응 24만, 280MB)를 만들�
   - `docs/roadmap.md` "현재 상태"의 제목이 2026-10-03 그대로이고 그 뒤 기능(일기, AI 도우미, 내가 정한 알림·오늘 일정 알림, 화면 언어 등)이 빠져 있다. 이번에 우선순위·보관함 두 줄만 더했다.
   - 열린 PR #196(`docs/play-production-prep`, 2026-10-14부터 그대로). 병합 가능 여부도 GitHub이 계산하지 않은 상태다. 닫을지 운영자가 정한다.
   - 이미 main에 합쳐진 로컬 브랜치가 188개 있다. 지우지 않았다.
+- **찾은 것을 고쳤다(2026-12-15, 운영자 요청 "전부 최선의 방법으로")**:
+  - 보안 감사: PR #343(`fix/audit-deps`). `cross-spawn`은 잠금 파일만 7.1.2, `effect`는 `overrides` 3.22.6. `npm audit --omit=dev` 0건. 결정 `docs/decisions.md` 10-04 보안 점검의 "후속 (2026-12-15)".
+  - 로드맵 "현재 상태"를 2026-12-15 기준으로 다시 썼다(운영·기능·앱·남은 것).
+  - PR #196의 첫 Play 신청 답 초안을 `docs/play-production-application.md`로 옮기고(머리에 "10월 초안, 그대로 내지 않는다"와 그 뒤 바뀐 것), `docs/tester-guide.md` 5부에서 잇는다. #196은 이 PR을 가리키는 댓글을 남기고 닫았다.
+  - 로컬 브랜치: main에 합쳐진 188개를 `git branch -d`로 지웠다(원격 브랜치는 그대로). `-d`가 거절한 `fix/home-scroll-dori-smile`은 main의 조상임을 확인하고 지웠다. `feat/ai-chat`·`feat/diary`는 `git cherry`로 모든 커밋이 main에 같은 내용으로 있음을 확인했고, `feat/admin-extra-emails`는 같은 기능(`lib/admin.ts` `ADMIN_EXTRA_EMAILS`)이 main에 더 새 모양으로 있어 지웠다. 남은 로컬 브랜치는 `main`과 작업 중인 브랜치뿐이다.
 - **확인하지 못한 것**: 운영 화면 직접 사용(운영 계정 로그인 없음), 서버 로그(`known_hosts`에 새 VM 키가 없어 SSH가 막힌 상태 그대로), 릴리스 스크린샷(로컬 DB에 닿지 않음 P1001, 브라우저 미설치), 로컬 E2E(같은 이유, CI로 대신).
 - 건드리지 않은 운영자 변경: `mobile/android/gradle/wrapper/gradle-wrapper.properties`(처음부터 바뀐 상태).
