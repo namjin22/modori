@@ -38,10 +38,13 @@ test("여는 단추에서 아래 화살표로 열고, 방향키로 항목을 옮
   await expect(page.getByRole("menuitem", { name: "카테고리" })).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("menuitem", { name: "루틴" })).toBeFocused();
+  // 2026-12-14 우선순위가 관리 메뉴로 들어와 항목이 3개가 됐다(운영자 승인).
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "우선순위" })).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("menuitem", { name: "카테고리" })).toBeFocused();
   await page.keyboard.press("ArrowUp");
-  await expect(page.getByRole("menuitem", { name: "루틴" })).toBeFocused();
+  await expect(page.getByRole("menuitem", { name: "우선순위" })).toBeFocused();
   await page.keyboard.press("Home");
   await expect(page.getByRole("menuitem", { name: "카테고리" })).toBeFocused();
 });

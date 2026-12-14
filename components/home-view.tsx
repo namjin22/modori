@@ -18,7 +18,7 @@ import { DayNavLink, isModifiedClick, useMonthDay } from "@/components/month-day
 import { BulkMove } from "@/components/move-undone-button";
 import { PriorityFocus } from "@/components/priority-focus";
 import { ScheduledRoutineRow } from "@/components/scheduled-routine-row";
-import { StashSection } from "@/components/stash-section";
+import { StashButton } from "@/components/stash-section";
 import { SwapIn } from "@/components/swap-in";
 import { TodoBoard } from "@/components/todo-board";
 import { TodoProgress } from "@/components/todo-progress";
@@ -231,16 +231,10 @@ export function HomeView({ data }: { data: HomeData }) {
                   {t("aiHelper")}
                 </Link>
               )}
-              {/* 우선순위(2026-12-07 요청: AI 도우미 옆). 켜 둔 동안은 글자를 브랜드 색으로 둬 켜져 있는 것이 보이게 한다. */}
-              <Link
-                prefetch={false}
-                href="/priority"
-                className={`flex h-8 items-center rounded-full bg-surface px-3 text-sm hover:text-foreground min-[360px]:px-3.5 ${data.priorityMode ? "font-semibold text-brand" : "text-muted"}`}
-              >
-                {t("priority")}
-              </Link>
+              {/* 보관함(2026-12-14 요청: 우선순위가 있던 자리). 우선순위는 관리 메뉴 안으로 옮겼다. */}
+              <StashButton items={data.stash} categories={data.categories} today={data.today} />
               {/* 일기 버튼은 뺐다(2026-11-18 요청). 보고 있는 날의 일기는 달력 밑 카드에서 보고 쓰고, 목록은 쓰는 화면의 "일기 목록으로"로 간다. */}
-              <ManageMenu />
+              <ManageMenu priorityMode={data.priorityMode} />
             </nav>
 
             <EventSection events={dayEvents} upcoming={upcoming} date={selected} today={data.today} />
@@ -365,9 +359,6 @@ export function HomeView({ data }: { data: HomeData }) {
 
             {/* 안 끝낸 일을 한꺼번에 옮기는 곳은 가장 밑의 할 일 아래에 접어 둔다. 눌러야 옮기는 버튼이 나온다. */}
             <BulkMove date={selected} today={data.today} count={undoneCount} />
-
-            {/* 날짜를 못 정한 할 일(2026-12-14 요청). 가장 밑에 접어 두되 개수가 보여 잊지 않게 한다. */}
-            <StashSection items={data.stash} categories={data.categories} today={data.today} />
           </SwapIn>
         </div>
       </div>

@@ -9,8 +9,9 @@ import { todos as todoMessages } from "@/lib/i18n/messages/todos";
 /**
  * 카테고리·루틴으로 가는 메뉴(2026-10-19 요청). 버튼 하나를 누르면 항목이 튀어나온다. 예전에는 알약 버튼이 따로 늘어서 있었다.
  * 일정과 목표 항목은 뺐다(2026-11-19 요청): 홈의 일정·목표 영역에서 바로 "+ 추가"로 만들 수 있어서 메뉴에 둘 이유가 없다.
+ * 우선순위는 홈 위쪽 줄에 있다가 이 메뉴로 왔다(2026-12-14 요청, 그 자리는 보관함). 버튼 글자 색으로 보이던 "켜져 있음"은 항목의 "켜짐" 표시로 옮겼다.
  */
-export function ManageMenu() {
+export function ManageMenu({ priorityMode = false }: { priorityMode?: boolean }) {
   const t = useT(todoMessages);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -96,6 +97,11 @@ export function ManageMenu() {
           >
             <Glyph>🔁</Glyph>
             {t("routines")}
+          </Link>
+          <Link prefetch={false} href="/priority" role="menuitem" className={item} style={{ animationDelay: "180ms" }} onClick={() => setOpen(false)}>
+            <Glyph>🥇</Glyph>
+            {t("priority")}
+            {priorityMode && <span className="ml-auto rounded-full bg-brand-subtle px-2 py-0.5 text-xs font-semibold text-brand">{t("priorityOn")}</span>}
           </Link>
         </div>
       )}

@@ -36,7 +36,8 @@ test("관리 메뉴를 누르면 카테고리·루틴이 나오고(일정·목�
   await menuButton.click();
   await expect(menuButton).toHaveAttribute("aria-expanded", "true");
   const menu = page.getByRole("menu", { name: "관리 메뉴" });
-  await expect(menu.getByRole("menuitem")).toHaveCount(2);
+  // 우선순위가 홈 위쪽 줄에서 이 메뉴로 왔다(2026-12-14 운영자 요청·승인).
+  await expect(menu.getByRole("menuitem")).toHaveCount(3);
   for (const name of ["카테고리", "루틴"]) await expect(menu.getByRole("menuitem", { name })).toBeVisible();
   // 일정은 메뉴에 없다(2026-11-19 요청). 일정 영역의 추가 상자가 만들기 칸을 연다.
   await expect(menu.getByRole("menuitem", { name: "일정" })).toHaveCount(0);
