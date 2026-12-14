@@ -2347,3 +2347,17 @@ VM에 시험 DB(사용자 1000, 할 일 108만, 반응 24만, 280MB)를 만들�
 - PR #338 병합(`b7b9094`, 18:15 KST). PR 검증은 e2e 8조각 모두 통과(`stash.spec.ts`는 7조각, `mcp-stash.spec.ts`는 5조각에서 돌았다). 배포 실행 49252364049 성공: 운영 DB에 `20261214090000_todo_stash` 적용(18:18 KST), "배포 완료". 공개 `/api/health` ok, `/api/health/backup` ok. 오류 점검(`errors` 수동 실행 49274550010) 최근 65분 0건.
 - PR #339(Play 재신청 문서)는 #338과 `feedback.md`·`handoff.md` 끝에서 겹쳐 양쪽 줄을 모두 남겨 풀고 병합(`fb21b3d`).
 - **확인하지 못한 것**: 서버 로그(`[stash]` 줄, 1분 반복의 실제 꺼내기). 이 PC에 `~/.ssh/config`가 없어 `gsmsv-modori` 별칭이 사라졌고, `known_hosts`에 새 VM(`[ssh.gsmsv.site]:27151`)의 키도 없어 `Host key verification failed`로 막혔다. 처음 보는 키를 확인 없이 받지 않았다. 운영 화면에서 보관함을 직접 써 보지 못했다(운영 계정 로그인 없음). 릴리스 스크린샷(`npm run screenshots`)은 로컬 DB에 닿지 않아(P1001) 못 찍었다.
+
+## 2026-12-14(이어서) — 보관함 버튼·우선순위 관리 메뉴 배포, 프로젝트 점검
+
+- **배포(PR #341, 병합 `c192035`)**: 홈 위쪽 우선순위 자리에 보관함 버튼(`StashButton`, 이름 "보관함, N개", 누르면 창), 홈 아래 접힌 칸 삭제, 우선순위는 관리 메뉴의 세 번째 항목(켜져 있으면 "켜짐"). 결정 `docs/decisions.md` "보관함은 홈 위쪽 버튼과 창으로, 우선순위는 관리 메뉴로".
+- **시험(운영자 승인)**: `colors-menu.spec.ts` 항목 수 2→3, `priority.spec.ts` 관리 메뉴로 들어가기, `manage-menu-keys.spec.ts` 방향키 순서를 항목 3개로. 마지막 것은 첫 CI에서 `toBeFocused` 실패(루틴 다음이 우선순위라 처음으로 돌지 않음)로 찾았고 승인 뒤 고쳤다(`57d64f2`). 걱정했던 `stash.spec.ts`(창이 열린 채 버튼 찾기)는 통과했다.
+- **확인**: 두 번째 PR 검증 e2e 8조각 전부 통과, main `verify` 성공, 배포 49284420916 "배포 완료"(새 마이그레이션 없음, 21:19 KST), `/api/health` ok, `/api/health/backup` ok(ageHours 19), 오류 점검 49306329250 최근 65분 0건.
+- **프로젝트 점검(같은 날)**: tsc 통과, lint 오류 0(기존 경고 1개 `scripts/promo-edit.mjs` `captions`), 단위 685개 × 시간대 3개 통과, `prisma validate` 통과. `app`·`components`·`lib`에 빈 `catch {}`·`any` 없음. 옛 `StashSection` 이름 남은 곳 없음.
+- **점검에서 찾은 것(고치지 않음, 운영자 결정 필요)**:
+  - `npm audit --omit=dev`: critical 1·high 3. critical은 `@modelcontextprotocol/sdk`가 끌어오는 `cross-spawn` 7.0.6(Windows에서 배치 파일 실행 시 명령 주입, GHSA-ghv9-86vm-4v8m 등 3건). 운영은 Linux이고 모도리는 MCP를 HTTP로만 열어(`/mcp`) 자식 프로세스를 띄우지 않는다. SDK가 `^7.0.5`라 잠금 파일만 7.1.2로 올리면 된다(`npm audit fix`). high 3은 `prisma` CLI → `@prisma/config` → `effect` 3.21.0(ReDoS, GHSA-7589-6fvf-x4pw). `npm audit fix --force`는 prisma를 6.12.0으로 내리라고 해서 따르면 안 된다. 2026-10-04 `deepmerge-ts`처럼 `overrides`로 `effect` 3.22.6을 넣는 길이 있다.
+  - `docs/roadmap.md` "현재 상태"의 제목이 2026-10-03 그대로이고 그 뒤 기능(일기, AI 도우미, 내가 정한 알림·오늘 일정 알림, 화면 언어 등)이 빠져 있다. 이번에 우선순위·보관함 두 줄만 더했다.
+  - 열린 PR #196(`docs/play-production-prep`, 2026-10-14부터 그대로). 병합 가능 여부도 GitHub이 계산하지 않은 상태다. 닫을지 운영자가 정한다.
+  - 이미 main에 합쳐진 로컬 브랜치가 188개 있다. 지우지 않았다.
+- **확인하지 못한 것**: 운영 화면 직접 사용(운영 계정 로그인 없음), 서버 로그(`known_hosts`에 새 VM 키가 없어 SSH가 막힌 상태 그대로), 릴리스 스크린샷(로컬 DB에 닿지 않음 P1001, 브라우저 미설치), 로컬 E2E(같은 이유, CI로 대신).
+- 건드리지 않은 운영자 변경: `mobile/android/gradle/wrapper/gradle-wrapper.properties`(처음부터 바뀐 상태).
