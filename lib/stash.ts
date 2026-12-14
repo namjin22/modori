@@ -256,7 +256,7 @@ export async function unstashTodo(userId: string, undo: StashUndo): Promise<{ ok
 /** 보관함에 바로 적는다(날짜 없이). 카테고리는 내 것이고 보관하지 않은 것만. */
 export async function addStashed(
   userId: string,
-  input: { content: string; categoryId?: string | null; memo?: string | null },
+  input: { content: string; categoryId?: string | null; memo?: string | null; returnOn?: Date | null },
 ): Promise<{ ok: true; id: string } | { ok: false; reason: StashFailure }> {
   const content = input.content.trim().slice(0, STASH_CONTENT_MAX);
   if (!content) return { ok: false, reason: "empty" };
@@ -271,7 +271,7 @@ export async function addStashed(
   ]);
   if (count >= LIMITS.stash) return { ok: false, reason: "stashFull" };
   const created = await prisma.stashedTodo.create({
-    data: { userId, content, categoryId, memo: input.memo ? (readMemo(input.memo) ?? null) : null, order: (last?.order ?? -1) + 1 },
+    data: { userId, content, categoryId, memo: input.memo ? (readMemo(input.memo) ?? null) : null, returnOn: input.returnOn ?? null, order: (last?.order ?? -1) + 1 },
     select: { id: true },
   });
   return { ok: true, id: created.id };

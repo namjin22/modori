@@ -44,6 +44,7 @@
 | `get_profile` | 닉네임·소개·언어·시간대·알림 설정·"우선순위로 보기"(`priorityMode`)·팔로우 수 |
 | `search_users` | 닉네임 일부로 사람 찾기(최대 20, 차단 관계는 안 나온다), 내가 팔로우 중인지. 닉네임만 나간다(친구 찾기 화면과 같다) |
 | `list_people` | 내가 팔로우하는 사람 / 나를 팔로우하는 사람 |
+| `list_stash` | 할 일 보관함(2026-12-14): 날짜 없는 할 일과 세부 할 일, 다시 꺼낼 날(`returnOn`). `includeMemo`를 켜야 메모가 나간다. 나만 보는 것이라 친구 읽기 도구에는 나가지 않는다 |
 
 친구 읽기(허락한 토큰만, 팔로우한 사람만):
 
@@ -62,12 +63,16 @@
 | `set_todo_priorities` | 오늘 할 일의 순서(우선순위, 2026-12-07)를 통째로 정한다. 목록의 차례가 순위(1부터)이고 빠진 오늘 할 일은 순위를 잃으며, 빈 목록이면 모두 비운다. 오늘의 큰 할 일·보통 할 일만(다른 날, 같은 날 큰 할 일 밑의 세부 할 일, 겹친 id가 섞이면 하나도 안 바꾼다). 앱의 우선순위 화면과 같은 저장(`lib/priority-order.ts`). `batchId`(바꾸기 전 순위) |
 | `move_todos` | id 최대 50개를 다른 날로(루틴이 만든 할 일은 그날 루틴이 다시 안 생기게 건너뛴 날로 남긴다). 큰 할 일을 옮기면 안 끝낸 세부 할 일이 따라가고(끝낸 것은 그 날에 남아 연결이 끊긴다), 세부 할 일만은 옮기지 않고 `subTodosNotMoved`로 알린다 |
 | `create_events` | 일정 최대 10개. 기본 **비공개**, 메모는 늘 비공개. `batchId`. 내 색은 `category`(id나 이름)로 고르고, 그러면 그 색이 일정의 색이 된다(`color`와 함께 못 준다) |
+| `stash_todos` | 안 끝낸 큰 할 일 최대 20개를 보관함에 넣는다(같은 id). 안 끝낸 세부 할 일은 같이 들어가고 끝낸 것은 그 날에 남는다. 끝낸 일·세부 할 일만 따로·없는 id는 `skipped`로 알려 준다. `returnOn`을 주면 그날 저절로 오늘 할 일로 돌아온다(알림 없음). `undo_batch`는 없다(`take_out_stash`로 꺼낸다) |
+| `add_to_stash` | 보관함에 날짜 없이 최대 20개(카테고리·메모·`returnOn`). 전부 아니면 무 |
+| `take_out_stash` | 보관함 줄 최대 20개를 고른 날의 맨 아래에 할 일로 꺼낸다(같은 id, 세부 할 일도 같이). 하루 상한에 걸린 줄은 `skipped` |
 | `undo_batch` | `batchId`로 그 요청이 한 일을 24시간 안에 되돌린다(아래) |
 
 모든 권한(`FULL`):
 
 | 도구 | 하는 일 |
 |---|---|
+| `update_stash` | 보관함 줄 최대 20개의 글·카테고리(`null`이면 없음, 세부 할 일도 따라간다)·메모·`returnOn`(`null`이면 지움). 친구 읽기를 켠 토큰은 공개 카테고리로 옮기지 못한다(꺼내면 팔로워에게 보이므로) |
 | `update_todos` | 할 일 최대 20개의 글·메모·메모 공개·카테고리. 전부 아니면 무. `batchId`(고치기 전 값 보관). 큰 할 일의 카테고리를 바꾸면 세부 할 일도 따라가고, 세부 할 일의 카테고리는 따로 못 바꾼다 |
 | `delete_todos` | 할 일 최대 50개 지우기. 루틴이 만든 것은 그 날을 건너뛴다고 남긴다. 큰 할 일을 지우면 세부 할 일도 같이 지우고 `undo_batch`가 함께 되살린다. `batchId` |
 | `update_events` | 일정 최대 10개의 이름·날짜·시각·색·메모·공개·D-day. `batchId`. `category`(id·이름)로 내 색을 붙이고 `null`이면 떼며(색은 남는다), 색(`color`)만 손으로 바꾸면 내 색이 떨어진다 |
@@ -141,9 +146,9 @@
 
 `app/mcp/route.ts`(전송, 요청마다 새 서버·전송), `lib/mcp/server.ts`(도구 등록, 권한·친구 허락별로 걸러 등록), `lib/mcp/shared.ts`(공용: 결과·속도 제한·날짜),
 `lib/mcp/tools.ts`(읽기·만들기·끝내기·옮기기·되돌리기), `edit-tools.ts`(할 일·일정 고치기·지우기), `organize-tools.ts`(카테고리·루틴), `people-tools.ts`(프로필·설정·친구·반응·친구 읽기),
-`undo.ts`·`snapshot.ts`(되돌리기), `routine-rule.ts`(반복 규칙 검사), `lib/event-category.ts`(내 색 찾기), `inputs.ts`·`inputs-full.ts`(입력 모양·상한), `auth.ts`(인증),
+`stash-tools.ts`(할 일 보관함, 규칙은 `lib/stash.ts`), `undo.ts`·`snapshot.ts`(되돌리기), `routine-rule.ts`(반복 규칙 검사), `lib/event-category.ts`(내 색 찾기), `inputs.ts`·`inputs-full.ts`(입력 모양·상한), `auth.ts`(인증),
 `lib/api-token.ts`·`lib/api-token-secret.ts`(토큰), 화면 `app/(tabs)/settings/ai/`·`components/api-token-manager.tsx`·`components/ai-guide.tsx`.
-시험: `tests/unit/api-token.test.ts`, `mcp-inputs.test.ts`, `mcp-full.test.ts`, `tests/e2e/mcp.spec.ts`(핵심), `mcp-full.spec.ts`(모든 권한·친구·되돌리기), `mcp-my-colors.spec.ts`(내 색), `mcp-priority.spec.ts`(우선순위), `mcp-helpers.ts`.
+시험: `tests/unit/api-token.test.ts`, `mcp-inputs.test.ts`, `mcp-full.test.ts`, `tests/e2e/mcp.spec.ts`(핵심), `mcp-full.spec.ts`(모든 권한·친구·되돌리기), `mcp-my-colors.spec.ts`(내 색), `mcp-priority.spec.ts`(우선순위), `mcp-stash.spec.ts`(보관함), `mcp-helpers.ts`.
 
 ## 다음 단계(안 한 것)
 

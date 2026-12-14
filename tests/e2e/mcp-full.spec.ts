@@ -11,8 +11,8 @@ import { call, day, deleteOther, makeOther, makeToken, seedTodo, test, toolNames
 // 모든 권한(FULL) 토큰과 새 조회 도구(2026-11-16, docs/mcp.md): 고치기·지우기·되돌리기, 카테고리·루틴, 프로필·설정, 친구·반응, 친구의 공개 정보 읽기.
 // 핵심 도구(만들기·끝내기·옮기기)는 mcp.spec.ts가 시험한다.
 
-const READ = ["get_overview", "get_profile", "list_events", "list_people", "list_routines", "list_todos", "search_users"];
-const WRITE = [...READ, "add_todo_memos", "complete_todos", "create_events", "create_todos", "move_todos", "set_todo_priorities", "undo_batch"];
+const READ = ["get_overview", "get_profile", "list_events", "list_people", "list_routines", "list_stash", "list_todos", "search_users"];
+const WRITE = [...READ, "add_to_stash", "add_todo_memos", "complete_todos", "create_events", "create_todos", "move_todos", "set_todo_priorities", "stash_todos", "take_out_stash", "undo_batch"];
 const FULL = [
   ...WRITE,
   "create_category",
@@ -30,6 +30,7 @@ const FULL = [
   "update_profile",
   "update_routine",
   "update_settings",
+  "update_stash",
   "update_todos",
   "unfollow_user",
 ].filter((name, index, all) => all.indexOf(name) === index);
