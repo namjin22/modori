@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 
 import { addTodo, deleteTodo, moveTodo, repeatTodo, restoreTodo, updateTodo } from "@/app/(tabs)/actions";
+import { stashTodoAction, undoStashAction } from "@/app/(tabs)/stash-actions";
 import { ChoicePicker } from "@/components/choice-picker";
 import { DatePicker } from "@/components/date-picker";
 import { DetailHeader, DetailRow, DetailRows, memoSummary } from "@/components/detail-panel";
@@ -484,6 +485,7 @@ function MoveToDay({
   onMoved: () => void;
 }) {
   const t = useT(todoMessages);
+  const tc = useT(common);
   const nextDay = formatKST(addDays(parseKSTDate(date), 1));
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -511,6 +513,27 @@ function MoveToDay({
     });
   }
 
+  // 누르는 즉시 목록에서 빼고(서버 응답 전) 알림에 되돌리기를 띄운다. 되돌리면 원래 날·순서로 돌아온다.
+  function stash() {
+    setMessage(null);
+    startTransition(async () => {
+      store?.({ type: "remove", id });
+      try {
+        const result = await stashTodoAction(id);
+        if (!result.ok) {
+          if (store) toast({ message: result.message });
+          else setMessage(result.message);
+          return;
+        }
+        onMoved();
+        const undo = result.undo;
+        toast({ message: result.message, action: { label: tc("undo"), run: () => undoStashAction(undo) } });
+      } catch (error) {
+        saveFailed(error);
+      }
+    });
+  }
+
   const button = "h-10 flex-1 rounded-xl border border-border text-sm font-medium disabled:opacity-50";
   const quickLabel =
     quickMove.kind === "today" ? t(done ? "moveTodayAgain" : "moveToday") : t(done ? "moveTomorrowAgain" : "moveTomorrow");
@@ -532,6 +555,13 @@ function MoveToDay({
           {done ? t("moveOtherAgain") : t("moveOther")}
         </button>
       </div>
+
+      {/* 날짜를 아직 못 정했으면 보관함에 넣는다(2026-12-14 요청). 끝낸 일은 그 날의 기록이라 넣지 않는다. */}
+      {!done && (
+        <button type="button" disabled={pending} onClick={stash} className="h-10 rounded-xl border border-dashed border-border text-sm font-medium text-muted hover:text-foreground disabled:opacity-50">
+          {t("stashIt")}
+        </button>
+      )}
 
       {picking && (
         <div className="flex animate-rise flex-col gap-2 rounded-xl border border-border p-3">

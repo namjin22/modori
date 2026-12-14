@@ -5,11 +5,15 @@ import {
   addTodoMemosInput,
   completeTodosInput,
   createEventsInput,
+  addToStashInput,
   createTodosInput,
   listEventsInput,
+  listStashInput,
   listTodosInput,
   moveTodosInput,
   setTodoPrioritiesInput,
+  stashTodosInput,
+  takeOutStashInput,
   undoBatchInput,
 } from "@/lib/mcp/inputs";
 import {
@@ -29,6 +33,7 @@ import {
   updateProfileInput,
   updateRoutineInput,
   updateSettingsInput,
+  updateStashInput,
   updateTodosInput,
 } from "@/lib/mcp/inputs-full";
 import { addTodoMemos, deleteEvents, deleteTodos, updateEvents, updateTodos } from "@/lib/mcp/edit-tools";
@@ -47,6 +52,7 @@ import {
   updateSettings,
 } from "@/lib/mcp/people-tools";
 import type { McpContext } from "@/lib/mcp/shared";
+import { addToStashTool, listStashTool, stashTodosTool, takeOutStashTool, updateStashTool } from "@/lib/mcp/stash-tools";
 import { completeTodos, createEvents, createTodos, getOverview, listEvents, listTodos, moveTodos, setTodoPriorities, undoBatch } from "@/lib/mcp/tools";
 
 const READ_ONLY: ToolAnnotations = { readOnlyHint: true, openWorldHint: false };
@@ -110,6 +116,16 @@ export function createMcpServer(ctx: McpContext): McpServer {
     "list_routines",
     { title: "List routines", description: "List the user's routines (todos that repeat) and repeating events, with their repeat rules.", annotations: READ_ONLY },
     () => listRoutines(ctx),
+  );
+  server.registerTool(
+    "list_stash",
+    {
+      title: "List the stash",
+      description: "List the user's stash: todos with no date yet (only the user sees them), with their sub-todos and the day each moves back by itself (returnOn), if set.",
+      inputSchema: listStashInput,
+      annotations: READ_ONLY,
+    },
+    (input) => listStashTool(ctx, input),
   );
   server.registerTool(
     "get_profile",
@@ -198,6 +214,37 @@ export function createMcpServer(ctx: McpContext): McpServer {
     (input) => addTodoMemos(ctx, input),
   );
   server.registerTool(
+    "stash_todos",
+    {
+      title: "Move todos into the stash",
+      description:
+        "Move unfinished top-level todos into the stash (no date). Their unfinished sub-todos go along; finished sub-todos stay on their day. Finished todos and sub-todos on their own are skipped. Optional returnOn brings them back on that day by itself. Undo with take_out_stash.",
+      inputSchema: stashTodosInput,
+      annotations: CHANGES,
+    },
+    (input) => stashTodosTool(ctx, input),
+  );
+  server.registerTool(
+    "add_to_stash",
+    {
+      title: "Add to the stash",
+      description: "Add up to 20 todos to the stash without a date, each with an optional category, memo and returnOn. All-or-nothing.",
+      inputSchema: addToStashInput,
+      annotations: ADDS,
+    },
+    (input) => addToStashTool(ctx, input),
+  );
+  server.registerTool(
+    "take_out_stash",
+    {
+      title: "Take todos out of the stash",
+      description: "Put stash items back on a day as todos (same ids, at the end of that day, with their sub-todos).",
+      inputSchema: takeOutStashInput,
+      annotations: CHANGES,
+    },
+    (input) => takeOutStashTool(ctx, input),
+  );
+  server.registerTool(
     "create_events",
     {
       title: "Create events",
@@ -232,6 +279,16 @@ export function createMcpServer(ctx: McpContext): McpServer {
     "delete_todos",
     { title: "Delete todos", description: "Delete up to 50 todos. Friends' reactions to them are lost for good, but undo_batch restores the todos.", inputSchema: deleteTodosInput, annotations: REMOVES },
     (input) => deleteTodos(ctx, input),
+  );
+  server.registerTool(
+    "update_stash",
+    {
+      title: "Edit stash items",
+      description: "Change the text, category, memo or returnOn of up to 20 stash items (top-level ones). Sub-todos follow the category.",
+      inputSchema: updateStashInput,
+      annotations: CHANGES,
+    },
+    (input) => updateStashTool(ctx, input),
   );
   server.registerTool(
     "update_events",
