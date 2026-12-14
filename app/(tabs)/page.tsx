@@ -22,6 +22,7 @@ import { groupReceivedReactions } from "@/lib/reactions";
 import { ensureRoutineTodos, listRoutineRange } from "@/lib/routine-todos";
 import { isMockAuth } from "@/lib/auth";
 import { requireUser } from "@/lib/session";
+import { listStash, releaseDueStash } from "@/lib/stash";
 import { TUTORIAL_TEST_HEADER, shouldAutoShowTutorial, tourMode } from "@/lib/tutorial";
 
 function readDate(raw: string | undefined, today: Date): Date {
@@ -102,8 +103,10 @@ export default async function FeedPage({
 
   // 이 날짜를 여는 순간 루틴 할 일이 없으면 만든다. 미래 날짜에는 만들지 않는다.
   await ensureRoutineTodos(user, date);
+  // "다시 꺼낼 날"이 된 보관함 할 일을 오늘로 꺼낸다. 1분 반복(lib/push-loop.ts)도 하지만, 홈을 여는 순간 바로 보이게 여기서도 한다.
+  await releaseDueStash({ userId: user.id });
 
-  const [todos, categories, routines, events, upcoming, eventRoutines, eventSkips, diaryRows] = await Promise.all([
+  const [todos, categories, routines, events, upcoming, eventRoutines, eventSkips, diaryRows, stash] = await Promise.all([
     prisma.todo.findMany({
       where: { userId: user.id, date: { gte: from, lte: to } },
       // order는 동시 요청으로 같은 값이 생길 수 있어, 같을 때의 순서가 흔들리지 않게 만든 순서를 덧붙인다.
@@ -167,6 +170,8 @@ export default async function FeedPage({
       // 홈 카드는 글의 앞부분을 보인다(2026-11-26 요청, 11-24에는 내용을 보이지 않았다). 전체는 읽는 화면에서만 가져온다.
       select: { date: true, mood: true, content: true },
     }),
+    // 할 일 보관함(2026-12-14). 날짜가 없어 고른 날과 상관없이 늘 같은 목록이다.
+    listStash(user.id),
   ]);
 
   const data: HomeData = {
@@ -194,6 +199,7 @@ export default async function FeedPage({
     aiReady: isAiConfigured(),
     priorityMode: user.priorityMode,
     diaries: diaryRows.map((row) => ({ date: formatKST(row.date), mood: row.mood, content: clipDiary(row.content) })),
+    stash,
   };
 
   return <HomeView data={data} />;

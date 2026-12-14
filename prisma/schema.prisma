@@ -61,6 +61,7 @@ model User {
   desktopLogins        DesktopLogin[]
   categories           Category[]
   todos                Todo[]
+  stashedTodos         StashedTodo[]
   routines             Routine[]
   eventRoutines        EventRoutine[]
   events               Event[]
@@ -172,8 +173,9 @@ model Category {
   isPublic   Boolean   @default(true) // false면 피드에 노출되지 않음
   archivedAt DateTime? // 삭제 대신 보관 (과거 기록 보존)
 
-  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   todos    Todo[]
+  stashed  StashedTodo[]
   routines Routine[]
 
   @@index([userId, order])
@@ -359,6 +361,35 @@ model DesktopLogin {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([expiresAt])
+}
+
+// 할 일 보관함(2026-12-14): 날짜를 아직 못 정한 할 일을 날짜 없이 담아 둔다. 나만 본다(친구·피드·통계·위젯·AI 도우미에 나가지 않는다).
+// 할 일을 넣으면 그 줄을 여기로 옮기고(같은 id), 꺼내면 고른 날의 할 일로 같은 id로 다시 만든다(lib/stash.ts).
+// 다시 꺼낼 날(returnOn)을 정해 두면 그 사람의 시간대로 그날이 되면 그날 할 일로 저절로 돌아온다. 알림은 보내지 않는다.
+model StashedTodo {
+  id         String    @id @default(cuid())
+  userId     String
+  categoryId String?
+  content    String
+  color      String? // 할 일에서 따로 골라 둔 색. 꺼낼 때 그대로 돌려준다
+  memo       String?
+  memoPublic Boolean   @default(true)
+  // 세부 할 일이면 큰 할 일(보관함 안)의 id. 큰 할 일을 따라 들어오고 같이 나간다. 큰 할 일을 지우면 같이 지운다.
+  parentId   String?
+  returnOn   DateTime? @db.Date
+  order      Int       @default(0)
+  createdAt  DateTime  @default(now())
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  parent   StashedTodo?  @relation("StashedSubTodos", fields: [parentId], references: [id], onDelete: Cascade)
+  children StashedTodo[] @relation("StashedSubTodos")
+
+  @@index([userId, order])
+  @@index([parentId])
+  @@index([categoryId])
+  // 1분마다 "다시 꺼낼 날"이 된 것을 찾는다.
+  @@index([returnOn])
 }
 
 // 모바일 앱이 푸시 알림(받은 반응, 새 팔로워)을 받으려고 알려 준 기기 알림 번호(FCM 토큰).
