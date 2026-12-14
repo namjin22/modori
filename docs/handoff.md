@@ -2341,3 +2341,9 @@ VM에 시험 DB(사용자 1000, 할 일 108만, 반응 24만, 280MB)를 만들�
 - **두 번째 커밋(운영자가 시험 목록 수정을 승인)**: AI 연결 도구 `list_stash`·`stash_todos`·`add_to_stash`·`take_out_stash`·`update_stash`(`lib/mcp/stash-tools.ts`, `inputs.ts`·`inputs-full.ts`·`server.ts`), `docs/mcp.md`, 새 시험 `tests/e2e/mcp-stash.spec.ts`. 도구 이름 목록을 그대로 비교하는 기존 시험 `tests/e2e/mcp.spec.ts`(94·119행 근처)·`mcp-full.spec.ts`(14·15행)에 새 이름만 더했다(운영자 승인).
 - **검증**: tsc 통과, lint 통과(기존 경고 1개 `captions`), 단위 시험 × 시간대 3개 통과. **E2E는 이 PC에서 못 돌렸다**: `.env`의 DB(Neon)에 `P1001: Can't reach database server`, Playwright 브라우저 미설치(`Executable doesn't exist ... chromium_headless_shell-1243`). CI 결과를 봐야 한다.
 - **운영 반영 때**: 마이그레이션이 운영 DB에 적용돼야 홈이 열린다(`listStash`가 새 표를 읽는다). 배포 순서는 기존과 같다.
+
+## 2026-12-14(이어서) — 보관함 배포
+
+- PR #338 병합(`b7b9094`, 18:15 KST). PR 검증은 e2e 8조각 모두 통과(`stash.spec.ts`는 7조각, `mcp-stash.spec.ts`는 5조각에서 돌았다). 배포 실행 49252364049 성공: 운영 DB에 `20261214090000_todo_stash` 적용(18:18 KST), "배포 완료". 공개 `/api/health` ok, `/api/health/backup` ok. 오류 점검(`errors` 수동 실행 49274550010) 최근 65분 0건.
+- PR #339(Play 재신청 문서)는 #338과 `feedback.md`·`handoff.md` 끝에서 겹쳐 양쪽 줄을 모두 남겨 풀고 병합(`fb21b3d`).
+- **확인하지 못한 것**: 서버 로그(`[stash]` 줄, 1분 반복의 실제 꺼내기). 이 PC에 `~/.ssh/config`가 없어 `gsmsv-modori` 별칭이 사라졌고, `known_hosts`에 새 VM(`[ssh.gsmsv.site]:27151`)의 키도 없어 `Host key verification failed`로 막혔다. 처음 보는 키를 확인 없이 받지 않았다. 운영 화면에서 보관함을 직접 써 보지 못했다(운영 계정 로그인 없음). 릴리스 스크린샷(`npm run screenshots`)은 로컬 DB에 닿지 않아(P1001) 못 찍었다.
